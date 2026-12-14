@@ -6,7 +6,7 @@ The game's own files (pictures, maps, sounds) are **not** included. You need you
 
 **Contents**
 
-* [The easy way: download a ready bundle](#the-easy-way-download-a-ready-bundle)
+* [The easy way: download a ready build](#the-easy-way-download-a-ready-build)
 * [What do you want to do?](#what-do-you-want-to-do)
 * [Step 1: the game files](#step-1-the-game-files)
 * [Step 2: the tools](#step-2-the-tools)
@@ -19,13 +19,13 @@ The game's own files (pictures, maps, sounds) are **not** included. You need you
 * [For developers](#for-developers)
 * [Legal](#legal)
 
-## The easy way: download a ready bundle
+## The easy way: download a ready build
 
 Ready-to-run downloads for every system are on the project's [Releases page](https://github.com/albanul/konung-go/releases): **«Latest build (main)»** is always the newest, numbered versions (`v1.0`, …) are the stable ones. Nothing to install, no terminal.
 
-1. Download the file for your computer:
+1. Download the **game** for your computer:
 
-   | Your computer | File |
+   | Your computer | Game |
    |---|---|
    | Windows | `konung-…-windows.zip` |
    | Mac with Apple silicon (M1, M2, M3, …) | `konung-…-macos-apple-silicon.zip` |
@@ -36,22 +36,32 @@ Ready-to-run downloads for every system are on the project's [Releases page](htt
 2. Unpack it anywhere.
 3. Copy **everything** from the original game's folder (the one with `konung.exe`, `GRAPH.RES`, `KONUNG.1`, …) into the bundle's `assets/Konung` folder.
 4. **Play alone:** double-click `konung` (`konung.exe` on Windows).
-5. **Play together on your network:** one computer hosts the **server**, a separate single-file download (`konung-server-…-windows.exe`, or `….tar.gz` for macOS and Linux). Put it into the **original game's folder** (the one with `GAME.RES`) and run it: a window shows what it does and the addresses players join at; keep it open while you play. Then everyone joins from the game's menu «Сетевая игра». See [Host a network game](#host-a-network-game).
+5. **Play together on your network:** one computer hosts the **server**, a separate single-file download:
+
+   | Your computer | Server |
+   |---|---|
+   | Windows | `konung-server-…-windows.exe` |
+   | Mac with Apple silicon | `konung-server-…-macos-apple-silicon.tar.gz` |
+   | Mac with an Intel processor | `konung-server-…-macos-intel.tar.gz` |
+   | Linux PC | `konung-server-…-linux.tar.gz` |
+   | Linux on ARM | `konung-server-…-linux-arm64.tar.gz` |
+
+   Put it into the **original game's folder** (the one with `GAME.RES`) and run it: a window shows what it does and the addresses players join at; keep it open while you play. Then everyone joins from the game's menu «Сетевая игра». See [Host a network game](#host-a-network-game).
 
 * **macOS**, the first time: right-click the program → **Open** → **Open** (it is not from the App Store). If macOS says it is «damaged», run `xattr -dr com.apple.quarantine <the bundle folder>` in Terminal.
 * The films need a one-time conversion ([Films](#films)); without it the game skips them.
 
-The rest of this guide builds everything yourself from this project, with containers.
+These downloads are all you need to play and to host. The steps from [Step 1](#step-1-the-game-files) on are for building the desktop game (or the browser version) yourself from this project; the server needs no building.
 
 ## What do you want to do?
 
 | I want to… | You need | Go to |
 |---|---|---|
 | play alone on my computer | the game files, Podman or Docker (once, to build the game) | [Step 1](#step-1-the-game-files), [Step 2](#step-2-the-tools), [Play alone](#play-alone-on-your-computer) |
-| host a game for friends on our network | the game's original folder and the server download, a computer that stays on while you play | [Host](#host-a-network-game) |
+| host a game for friends on our network | the original game's folder and the server download (no tools), a computer that stays on while you play | [Host](#host-a-network-game) |
 | join a game someone else hosts | the desktop game, or the browser game's page if someone hosts it | [Join](#join-a-network-game) |
 
-Only the person who builds the desktop game needs the steps below. Hosting needs only the server download.
+The steps below (Step 1 to «Play alone») are only for building the desktop game yourself. Hosting and joining need no tools.
 
 ## Step 1: the game files
 
@@ -129,7 +139,7 @@ any-folder/
     Konung/                   (the whole game folder)
 ```
 
-**Playing in the browser:** build the browser version and serve it (`go run ./cmd/web-build -serve :8080`, [For developers](#for-developers)), then open `http://localhost:8080/`. The server does not host this page.
+**Playing in the browser:** the browser version is built and served with Go (`go run ./cmd/web-build -serve :8080`, see [For developers](#for-developers); it needs Go, not a container), then open `http://localhost:8080/`. The network server does not host this page: whoever wants browser players serves it.
 
 ## Host a network game
 
@@ -138,7 +148,7 @@ One computer runs the **server**: the shared world everyone plays in. It is a si
 ### Start the server
 
 1. Download the server for your system from the [Releases page](https://github.com/albanul/konung-go/releases) (`konung-server-…-windows.exe`, or `….tar.gz` for macOS and Linux: unpack it).
-2. Put it into the original game's folder, next to `GAME.RES`, `MAPS.RES` and `konung.exe`.
+2. Put it into the original game's folder, next to `GAME.RES`, `MAPS.RES` and `konung.exe`. The world needs these files there: `GAME.RES`, `MAPS.RES`, `GRAPH.RES`, `OBJECTS.RES`, `konung.exe`, `GAME.0`–`GAME.2` (and `questr.RES` for dialogues and trade); `scripts/check-files.sh` names what is missing. Without them players can log in but not enter, and the server's window says why.
 3. Run it: double-click it (Windows), or `./konung-server` in a terminal (macOS, Linux). macOS, the first time: right-click → **Open** → **Open**.
 
 It prints something like:
@@ -181,7 +191,7 @@ Accounts, heroes and the rating live in one file, `server-data/konung.db`. Stop 
 3. The desktop game finds servers on your network by itself. A server elsewhere: type its address (for example `192.168.1.20`) in the address field and press Enter.
 4. Choose the server, pick your hero by clicking one of the three portraits (Волк, Драгомир or Михаил: the hero decides your team) and press **Ok**.
 
-**In the browser:** the same, on the browser game's page (the host of the page gives you its address; the server does not host it). Click the page to start (browsers allow sound only after a click), then type the server's address (for example `192.168.1.20:7777`) in the address field.
+**In the browser:** the same, on the browser game's page: open the address of whoever serves it (`web-build -serve`; the network server does not host it). Click the page to start (browsers allow sound only after a click), then type the server's address (for example `192.168.1.20:7777`) in the address field.
 
 **Your own new hero:** «Новый герой» in the network menu creates a hero with your choice of class, skills, looks and clan.
 
@@ -193,7 +203,7 @@ The game's films (intro, endings) are in an old Windows video format. Convert th
 scripts/convert-films.sh
 ```
 
-It takes a while (about 19 films). Without converted films the game simply skips them. After converting, rebuild the browser version (`go run ./cmd/web-build`) so it gets them too.
+It takes a while (about 19 films). Without converted films the game simply skips them. After converting, rebuild the browser version (`go run ./cmd/web-build`, needs Go) so it gets them too.
 
 ## Controls
 
@@ -231,6 +241,7 @@ The goal of the network game: three parts of the dragon's amulet lie in the worl
 | No «Сетевая игра» in the menu | the network version's files are missing: `scripts/check-files.sh` names them |
 | The browser does not show the server in the list | type the server's address (`host:7777`) in the address field; the page's own host is the only one it asks by itself. Open `http://<server address>:7777/info` to check: it should show a short text with the server's name. If it does not load, the server is not reachable (firewall, wrong address) |
 | The desktop game does not find a server on another computer | type the server's address in the address field and press Enter; the automatic search may not pass every network |
+| The server says «world not running» | game files are missing in its folder (see [Start the server](#start-the-server)); the line names the file |
 | Players cannot reach the server | the firewall ([Let the others in](#let-the-others-in-the-firewall)), or a wrong address: use one of those the server printed at start (`players join at …`) |
 | After an update the browser still shows the old game | reload the page with Ctrl+Shift+R (Cmd+Shift+R on macOS) |
 | macOS: «cannot be opened because the developer cannot be verified» | right-click the program → Open → Open (only the first time) |
@@ -255,7 +266,7 @@ go run ./cmd/web-build -serve :8080              # browser build into output/web
 go run ./cmd/video-convert assets/Konung/Video   # convert the films (needs ffmpeg with WMV3, libsvtav1, libvorbis)
 ```
 
-The server reads `GAME.RES`, `MAPS.RES`, `GRAPH.RES`, `OBJECTS.RES`, `konung.exe`, `GAME.0`–`GAME.2` and `QUESTR.RES` from its data folder, else from the game folder (`-game`; by default the program's own folder when it has `GAME.RES`, else the working folder, else `assets/Konung` near it). Put in a game folder it keeps `server-data` and `konung-server.conf` there (`cmd/konung-server/konung-server.conf.example` is the template it writes). It takes TCP, WebSocket and `/info` on its port and does not host the browser page: build that with Go and serve it with `go run ./cmd/web-build -serve :8080` (without Go on the host: `go build -o konung-web ./cmd/web-build`, then `./konung-web -build=false -serve :8080`); details in [docs/konung_web.md](docs/konung_web.md).
+Server files: it reads the world files from its data folder, else from the game folder (`-game`; by default the program's own folder when it has `GAME.RES`, else the working folder, else `assets/Konung` near it). The template of the settings file it writes is `cmd/konung-server/konung-server.conf.example`. It does not host the browser page: build and serve that with `web-build` (without Go on the host: `go build -o konung-web ./cmd/web-build`, then `./konung-web -build=false -serve :8080`); details in [docs/konung_web.md](docs/konung_web.md).
 
 ### The scripts
 
@@ -266,7 +277,7 @@ The server reads `GAME.RES`, `MAPS.RES`, `GRAPH.RES`, `OBJECTS.RES`, `konung.exe
 | `scripts/convert-films.sh [-force]` | converts the films in a container with ffmpeg |
 | `scripts/bundle.sh` | builds the release downloads for every system into `dist/` (the game bundles and the single-file servers) (needs Go; the GitHub workflow `.github/workflows/release.yml` runs it on every push: a push to `main` replaces the pre-release «latest», a tag `v*` makes a release) |
 
-All of them use Podman or Docker (`KONUNG_ENGINE=docker` to choose).
+`build-game.sh` and `convert-films.sh` use Podman or Docker (`KONUNG_ENGINE=docker` to choose); `check-files.sh` needs nothing; `bundle.sh` needs Go.
 
 ### Tools
 
@@ -291,4 +302,4 @@ Tests that need the game files skip when `assets/Konung/` is missing.
 
 ## Legal
 
-This project contains no code or data from the original game. «Князь» and its assets belong to their rights holders. Use the port only with a copy you own, and check the licensing before putting the game files on a public website (the browser version and the server send them to every player).
+This project contains no code or data from the original game. «Князь» and its assets belong to their rights holders. Use the port only with a copy you own, and check the licensing before putting the game files on a public website (the browser version built by `web-build` sends them to every player).
