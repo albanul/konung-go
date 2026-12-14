@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Build ready-to-run bundles of the game and the server for every system
-# into dist/ (the GitHub release workflow runs this; it works locally too
-# where Go is installed).
+# Build ready-to-run downloads for every system into dist/ (the GitHub
+# release workflow runs this; it works locally too where Go is installed).
 #
-#   scripts/bundle.sh            all bundles
-#   VERSION=v1.2 scripts/bundle.sh   names them konung-v1.2-<system>.zip/.tar.gz
+#   scripts/bundle.sh            all downloads
+#   VERSION=v1.2 scripts/bundle.sh   names them ...-v1.2-<system>...
 #
-# A bundle: the game, the server, the browser game's page (web/), an empty
-# assets/Konung/ for the game files, the settings example and README.txt.
+# Two kinds:
+#   * the game: konung-<version>-<system>.zip/.tar.gz with the game, an empty
+#     assets/Konung/ for the game files and README.txt;
+#   * the server: konung-server-<version>-<system>.exe (Windows) or .tar.gz
+#     (the program alone, which keeps its execute permission). It is put into
+#     the original game's folder and started there.
 # The game files themselves are never included (they belong to the game's
 # rights holders): the player copies them in once.
 #
@@ -25,12 +28,8 @@ mkdir -p "$work"
 
 say() { printf '%s\n' "$*"; }
 
-# The browser game's page, the same for every bundle (no game files: the
-# server serves them from assets/Konung).
-say "Building the browser game's page ..."
-go run ./cmd/web-build -page-only -out "$work/web" >/dev/null
-
-# bundle <system> <goos> <goarch> <game: yes/no>
+# bundle <system> <goos> <goarch> <game: yes/no> (the game, when yes)
+# server <system> <goos> <goarch>
 bundle() {
 	local name=$1 goos=$2 goarch=$3 game=$4
 	local dir=$work/konung-$version-$name ext=""
@@ -42,14 +41,8 @@ bundle() {
 		[[ $goos == windows ]] && ld="-s -w -H=windowsgui" # no console window
 		CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags="$ld" -o "$dir/konung$ext" ./cmd/konung
 	fi
-	CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags="-s -w" -o "$dir/konung-server$ext" ./cmd/konung-server
-	cp -r "$work/web" "$dir/web"
-	cp konung-server.conf.example "$dir/"
 	cp scripts/bundle-README.txt "$dir/README.txt"
 	cp scripts/bundle-assets-README.txt "$dir/assets/Konung/PUT-THE-GAME-FILES-HERE.txt"
-	if [[ $game != yes ]]; then
-		printf '\nThis bundle has the server only (no desktop game for this system).\n' >>"$dir/README.txt"
-	fi
 	(
 		cd "$work"
 		if [[ $goos == linux ]]; then
@@ -64,6 +57,25 @@ bundle() {
 	)
 }
 
+# server <system> <goos> <goarch>: the server program alone.
+server() {
+	local name=$1 goos=$2 goarch=$3
+	say "Server for $name ..."
+	if [[ $goos == windows ]]; then
+		CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags="-s -w" -o "$dist/konung-server-$version-$name.exe" ./cmd/konung-server
+	else
+		local dir=$work/server-$name
+		mkdir -p "$dir"
+		CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags="-s -w" -o "$dir/konung-server" ./cmd/konung-server
+		tar -czf "$dist/konung-server-$version-$name.tar.gz" -C "$dir" konung-server
+	fi
+}
+
+server windows windows amd64
+server macos-apple-silicon darwin arm64
+server macos-intel darwin amd64
+server linux linux amd64
+server linux-arm64 linux arm64
 bundle windows windows amd64 yes
 bundle macos-apple-silicon darwin arm64 yes
 bundle macos-intel darwin amd64 yes

@@ -1,9 +1,9 @@
 # Konung dedicated server settings (cmd/konung-server).
 #
-# Copy this file to konung-server.conf next to it and edit:
-# scripts/konung-server.sh copies konung-server.conf into the server at every
-# start, so "scripts/konung-server.sh restart" applies changes. Running the
-# binary yourself, put it as server.conf in the data folder (-data DIR) or
+# The server writes this file as konung-server.conf next to itself the first
+# time it runs, with every setting commented out (the defaults apply). Remove
+# the "#" in front of a setting to change it, save, and start the server
+# again. Running the server with -data DIR, the file is DIR/server.conf; or
 # name it with -config FILE.
 #
 # Format: key = value, one per line; "#" starts a comment line; quotes
@@ -14,8 +14,8 @@
 # The server's name in the game's server list.
 name = "Мой сервер"
 
-# TCP game port; LAN discovery uses UDP on the same port. With the container
-# script this is the port on your machine.
+# TCP game port (browsers connect to it by WebSocket); LAN discovery uses UDP
+# on the same port.
 port = 7777
 
 # Players at once (1–16; the original allowed 16).

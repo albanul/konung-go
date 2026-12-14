@@ -10,7 +10,7 @@ import (
 
 // The example config is valid and sets every setting.
 func TestExampleConfig(t *testing.T) {
-	data, err := os.ReadFile("../../konung-server.conf.example")
+	data, err := os.ReadFile("konung-server.conf.example")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,5 +79,34 @@ func TestServerFileAmulets(t *testing.T) {
 	}
 	if err := st.applyServerFile([]byte("FREE 3 180\r\nHome\r\n===\r\n")); err != nil || st.Amulets != 0 {
 		t.Errorf("not TEAM: amulets %d (%v), want none", st.Amulets, err)
+	}
+}
+
+// The settings file written on the first run changes nothing: it parses and
+// leaves the defaults and the SERVER file's values alone.
+func TestCommentedExample(t *testing.T) {
+	text := commentedExample()
+	if !strings.Contains(text, "# name = ") || !strings.Contains(text, "# port = 7777") {
+		t.Errorf("settings not commented out:\n%s", text)
+	}
+	st := defaultSettings()
+	if err := st.applyConfig([]byte(text)); err != nil {
+		t.Fatal(err)
+	}
+	if st != defaultSettings() {
+		t.Errorf("the written file changed the settings: %+v", st)
+	}
+}
+
+// Without a writable game folder's data folder the one asked for is used;
+// -data is created when missing.
+func TestResolveDataDir(t *testing.T) {
+	want := t.TempDir() + "/made/here"
+	got, err := resolveDataDir(want)
+	if err != nil || got != want {
+		t.Fatalf("resolveDataDir(%q) = %q, %v", want, got, err)
+	}
+	if st, err := os.Stat(want); err != nil || !st.IsDir() {
+		t.Errorf("%s not made: %v", want, err)
 	}
 }

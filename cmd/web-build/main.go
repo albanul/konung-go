@@ -38,7 +38,6 @@ func main() {
 	assets := flag.String("assets", "assets/Konung", "game directory")
 	serve := flag.String("serve", "", "after building, serve the output on this address or port (e.g. :8080 or 8080)")
 	doBuild := flag.Bool("build", true, "build before serving; -build=false serves an earlier build without the Go toolchain (the default when Go is not on PATH)")
-	pageOnly := flag.Bool("page-only", false, "build only the page and konung.wasm, without the game files and manifest.txt (a release bundle: konung-server lists and serves the game files from the game folder)")
 	flag.Parse()
 
 	buildSet := false
@@ -53,7 +52,7 @@ func main() {
 	}
 
 	if *doBuild {
-		if err := build(*out, *assets, *pageOnly); err != nil {
+		if err := build(*out, *assets); err != nil {
 			log.Fatal(err)
 		}
 	} else if _, err := os.Stat(filepath.Join(*out, "konung.wasm")); err != nil {
@@ -70,7 +69,7 @@ func main() {
 	log.Fatal(http.ListenAndServe(addr, noCache(webHandler(*out))))
 }
 
-func build(out, assets string, pageOnly bool) error {
+func build(out, assets string) error {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
@@ -90,13 +89,6 @@ func build(out, assets string, pageOnly bool) error {
 	if err := writeWebFiles(out); err != nil {
 		return err
 	}
-	if pageOnly {
-		os.Remove(filepath.Join(out, webgame.ManifestFile)) // the server lists the game folder
-		os.RemoveAll(filepath.Join(out, "assets"))
-		log.Printf("built %s: the page only (serve it with konung-server and a game folder)", out)
-		return nil
-	}
-
 	_, lookErr := exec.LookPath("ffmpeg")
 	haveFFmpeg := lookErr == nil
 	if !haveFFmpeg {

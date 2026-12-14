@@ -4,8 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -79,15 +77,10 @@ func TestWebSocketServerClose(t *testing.T) {
 	waitClosed(t, web.Conn)
 }
 
-// With the browser build served (ServeFiles), the game port gives the
-// page and its files (.wasm as application/wasm, which browsers require),
-// /info, and the WebSocket session, all at once.
-func TestServeFiles(t *testing.T) {
-	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.html"), []byte("<title>Князь</title>"), 0o644)
-	os.WriteFile(filepath.Join(dir, "konung.wasm"), []byte("\x00asm"), 0o644)
+// The game port answers /info and the WebSocket session; any other web
+// request is refused (the page is hosted elsewhere).
+func TestWebOnlyInfoAndSocket(t *testing.T) {
 	s := startServer(t, ServerConfig{Name: "Тест"})
-	s.ServeFiles(http.FileServer(http.Dir(dir)))
 	addr := s.Addr().String()
 	get := func(path string) (*http.Response, string) {
 		t.Helper()
@@ -99,11 +92,8 @@ func TestServeFiles(t *testing.T) {
 		b, _ := io.ReadAll(resp.Body)
 		return resp, string(b)
 	}
-	if resp, body := get("/"); resp.StatusCode != http.StatusOK || !strings.Contains(body, "Князь") {
-		t.Errorf("/: %d %q", resp.StatusCode, body)
-	}
-	if resp, _ := get("/konung.wasm"); resp.Header.Get("Content-Type") != "application/wasm" {
-		t.Errorf("konung.wasm served as %q", resp.Header.Get("Content-Type"))
+	if resp, _ := get("/"); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("/: %d, want 404", resp.StatusCode)
 	}
 	if _, body := get("/info"); !strings.Contains(body, "Тест") {
 		t.Errorf("/info: %q", body)

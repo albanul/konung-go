@@ -3,20 +3,26 @@
 // version's server kept LANUSERS.DAT and SAVITEMS.DAT, and hosts the session
 // players join from the game's «Сетевая игра» screens.
 //
-//	konung-server [-data DIR] [-config FILE] [-port 7777] [-max 16] [-name NAME] [-minutes 180] [-speed 0] [-team-damage=true]
+//	konung-server [-data DIR] [-game DIR] [-config FILE] [-port 7777] [-max 16] [-name NAME] [-minutes 180] [-speed 0] [-team-damage=true]
 //
-// Settings come from DIR/server.conf (or -config FILE; every setting, see
-// konung-server.conf.example), and the flags given override it.
+// The program is meant to be put into the original game's folder (the one
+// with konung.exe and GAME.RES) and started there: it finds the game files
+// beside itself, keeps its accounts in server-data next to it, and writes
+// its settings file konung-server.conf there on the first run (paths.go).
+// Settings come from that file (or DIR/server.conf, or -config FILE; every
+// setting, see konung-server.conf.example), and the flags given override it.
 //
-// DIR holds konung.db, the LAN version's GAME.RES (the world: players start
+// The game files are the LAN version's GAME.RES (the world: players start
 // on their hero model's village map; without it nobody can enter),
-// optionally its SERVER file (session name and length; the flags override
-// it), and for fights between players konung.exe and GAME.0, GAME.1, GAME.2
-// (the strike rules and the heroes' gear; without them heroes cannot hurt
-// each other). TCP on the port carries the game;
-// UDP on the same port answers LAN discovery. The server owns the world
-// clock (time of day, world speed) for every client. See Containerfile for
-// running it in a container.
+// optionally its SERVER file (session name and length; the settings file
+// and flags override it), and for fights between players konung.exe and
+// GAME.0, GAME.1, GAME.2 (the strike rules and the heroes' gear; without
+// them heroes cannot hurt each other); the data folder's own copies come
+// first. DIR holds konung.db (the accounts and progress; delete it to start
+// from scratch). TCP on the port carries the game, and WebSocket on the
+// same port the browser game (whose page is hosted elsewhere:
+// cmd/web-build -serve); UDP on the same port answers LAN discovery. The
+// server owns the world clock (time of day, world speed) for every client.
 package main
 
 import (
@@ -35,12 +41,11 @@ import (
 	"konung1.5/internal/lanserver"
 	"konung1.5/internal/lanstore"
 	"konung1.5/internal/netplay"
-	"konung1.5/internal/webgame"
 )
 
 func main() {
-	dataDir := flag.String("data", "", "folder for konung.db (accounts and progress) and server.conf (default: server-data next to the program in a release bundle, else the working folder)")
-	gameDir := flag.String("game", "", "the game files' folder (default: assets/Konung in the working folder, next to the program or above; the data folder's own copies come first)")
+	dataDir := flag.String("data", "", "folder for konung.db (accounts and progress) and server.conf (default: server-data next to the program when it sits in the game folder, else the working folder)")
+	gameDir := flag.String("game", "", "the game files' folder (default: the program's own folder, the working folder, or assets/Konung in the working folder, next to the program or above; the data folder's own copies come first)")
 	configPath := flag.String("config", "", "settings file (default: DATA/server.conf, else konung-server.conf next to the program; see konung-server.conf.example)")
 	d := defaultSettings()
 	port := flag.Int("port", d.Port, "TCP game port; UDP on the same port answers LAN discovery")
@@ -49,14 +54,15 @@ func main() {
 	minutes := flag.Int("minutes", d.Minutes, "session length in minutes")
 	speed := flag.Int("speed", d.Speed, "world speed for everyone: 0 normal, 1 double, 2 triple")
 	teamDamage := flag.Bool("team-damage", d.TeamDamage, "heroes of one team (hero type) can hurt each other, as the original; false protects them")
-	webDir := flag.String("web", "", "folder with the browser build (cmd/web-build's output/web, or a bundle's page) to serve on the game port, so http://server:port/ is the game (default: DATA/web, else web next to the program)")
 	flag.Parse()
 
-	if *dataDir == "" {
-		*dataDir = defaultDataDir()
+	autoLayout := *dataDir == "" && *configPath == "" && inGameFolder()
+	var err error
+	if *dataDir, err = resolveDataDir(*dataDir); err != nil {
+		fatal(fmt.Errorf("data folder %s: %w", *dataDir, err))
 	}
-	if err := os.MkdirAll(*dataDir, 0o755); err != nil {
-		log.Fatal(err)
+	if autoLayout {
+		seedConfig(*dataDir)
 	}
 	gameFolder = *gameDir
 	if gameFolder == "" {
@@ -64,7 +70,7 @@ func main() {
 	}
 	st, err := loadSettings(*dataDir, *configPath)
 	if err != nil {
-		log.Fatal(err)
+		fatal(err)
 	}
 	// Flags given on the command line override the files.
 	flag.Visit(func(f *flag.Flag) {
@@ -85,17 +91,8 @@ func main() {
 			st.TeamDamage = *teamDamage
 		}
 	})
-	webFolder = *webDir
-	for _, d := range []string{filepath.Join(*dataDir, "web"), filepath.Join(exeDir(), "web")} {
-		if webFolder != "" {
-			break
-		}
-		if _, err := os.Stat(filepath.Join(d, "index.html")); err == nil {
-			webFolder = d
-		}
-	}
 	if err := run(*dataDir, st); err != nil {
-		log.Fatal(err)
+		fatal(err)
 	}
 }
 
@@ -224,15 +221,12 @@ func run(dataDir string, st settings) error {
 	if err := srv.ServeDiscovery(addr); err != nil {
 		log.Printf("LAN discovery off: %v", err) // the game still joins by typed address
 	}
-	if webFolder != "" {
-		if err := serveBrowserGame(srv, webFolder); err != nil {
-			log.Printf("browser game not served: %v", err)
-		} else {
-			log.Printf("browser game: open http://<this machine>:%d/ (from %s)", srv.Addr().(*net.TCPAddr).Port, webFolder)
-		}
-	}
 	log.Printf("«%s»: TCP and WebSocket (browsers) %s, %d players, %d-minute sessions, speed %d, team damage %v, data in %s",
 		sessionName, srv.Addr(), maxPlayers, sessionMinutes, srv.Clock().Speed, teamDamage, dataDir)
+	tcpPort := srv.Addr().(*net.TCPAddr).Port
+	for _, ip := range lanAddresses() {
+		log.Printf("players join at %s:%d (the game: «Сетевая игра»; a browser game: the server's address)", ip, tcpPort)
+	}
 	if sw != nil {
 		stopWorld := make(chan struct{})
 		defer close(stopWorld)
@@ -298,28 +292,8 @@ func run(dataDir string, st settings) error {
 	}
 }
 
-// webFolder is the browser build to serve (-web), "" for none; gameFolder
-// the game files (-game), "" when not found.
-var webFolder, gameFolder string
-
-// serveBrowserGame serves the browser build in dir on the game port
-// (netplay.Server.ServeFiles): http://server:port/ is the game, and the
-// page finds this server by itself (its own host).
-func serveBrowserGame(srv *netplay.Server, dir string) error {
-	if _, err := os.Stat(filepath.Join(dir, "index.html")); err != nil {
-		return fmt.Errorf("%s has no index.html (build it with: go run ./cmd/web-build)", dir)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "konung.wasm")); err != nil {
-		return fmt.Errorf("%s has no konung.wasm (build it with: go run ./cmd/web-build)", dir)
-	}
-	// A page without its own game files (a release bundle's) gets them
-	// from the game folder (webgame.Handler).
-	if _, err := os.Stat(filepath.Join(dir, webgame.ManifestFile)); err != nil && gameFolder == "" {
-		return fmt.Errorf("%s has no game files and no game folder was found (put the game in assets/Konung next to the server)", dir)
-	}
-	srv.ServeFiles(webgame.Handler(dir, gameFolder))
-	return nil
-}
+// gameFolder is the game files (-game), "" when not found.
+var gameFolder string
 
 // sendRating sends player p its «Рейтинг» table (the ten rows,
 // lanstore.Store.RatingTable).

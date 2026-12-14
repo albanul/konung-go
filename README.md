@@ -36,25 +36,22 @@ Ready-to-run downloads for every system are on the project's [Releases page](htt
 2. Unpack it anywhere.
 3. Copy **everything** from the original game's folder (the one with `konung.exe`, `GRAPH.RES`, `KONUNG.1`, …) into the bundle's `assets/Konung` folder.
 4. **Play alone:** double-click `konung` (`konung.exe` on Windows).
-5. **Play together on your network:** on one computer double-click `konung-server` (`konung-server.exe`). A window shows what it does; keep it open while you play. Then everyone opens `http://<that computer's address>:7777/` in a browser (`http://localhost:7777/` on that computer itself), or joins from the game's menu «Сетевая игра». See [Join a network game](#join-a-network-game).
+5. **Play together on your network:** one computer hosts the **server**, a separate single-file download (`konung-server-…-windows.exe`, or `….tar.gz` for macOS and Linux). Put it into the **original game's folder** (the one with `GAME.RES`) and run it: a window shows what it does and the addresses players join at; keep it open while you play. Then everyone joins from the game's menu «Сетевая игра». See [Host a network game](#host-a-network-game).
 
 * **macOS**, the first time: right-click the program → **Open** → **Open** (it is not from the App Store). If macOS says it is «damaged», run `xattr -dr com.apple.quarantine <the bundle folder>` in Terminal.
-* **The address** of the server's computer: Windows: `ipconfig` in a Command Prompt («IPv4 Address»); macOS: System Settings → Network; Linux: `hostname -I`.
-* **Firewall:** allow `konung-server` when the system asks, so the others can reach port 7777.
-* **Server settings:** copy `konung-server.conf.example` to `konung-server.conf` next to the server, edit it, start the server again. Accounts and progress are kept in the folder `server-data` next to it.
 * The films need a one-time conversion ([Films](#films)); without it the game skips them.
 
-The rest of this guide builds everything yourself from this project, with containers, and runs the server in the background.
+The rest of this guide builds everything yourself from this project, with containers.
 
 ## What do you want to do?
 
 | I want to… | You need | Go to |
 |---|---|---|
 | play alone on my computer | the game files, Podman or Docker (once, to build the game) | [Step 1](#step-1-the-game-files), [Step 2](#step-2-the-tools), [Play alone](#play-alone-on-your-computer) |
-| host a game for friends on our network (they play in the browser or the desktop game) | the game files, Podman or Docker, a computer that stays on while you play | [Step 1](#step-1-the-game-files), [Step 2](#step-2-the-tools), [Host](#host-a-network-game) |
-| join a game someone else hosts | a web browser, nothing else | [Join](#join-a-network-game) |
+| host a game for friends on our network | the game's original folder and the server download, a computer that stays on while you play | [Host](#host-a-network-game) |
+| join a game someone else hosts | the desktop game, or the browser game's page if someone hosts it | [Join](#join-a-network-game) |
 
-Only the person who hosts, or who builds the desktop game, needs the steps below. Players who join in the browser need nothing.
+Only the person who builds the desktop game needs the steps below. Hosting needs only the server download.
 
 ## Step 1: the game files
 
@@ -132,73 +129,59 @@ any-folder/
     Konung/                   (the whole game folder)
 ```
 
-**Playing in the browser without a server:** the network host below gives everyone the browser version too. If you only want the browser version for yourself, host a server (it needs no friends) and open the address it shows.
+**Playing in the browser:** build the browser version and serve it (`go run ./cmd/web-build -serve :8080`, [For developers](#for-developers)), then open `http://localhost:8080/`. The server does not host this page.
 
 ## Host a network game
 
-One computer runs the **server**: the shared world everyone plays in. It also gives the **browser version** of the game, so players need nothing but a browser. Desktop players can join the same server.
+One computer runs the **server**: the shared world everyone plays in. It is a single program that you put into the **original game's folder** and run. Players join from the desktop game (or the browser game) with its address.
 
 ### Start the server
 
-```bash
-scripts/konung-server.sh start
+1. Download the server for your system from the [Releases page](https://github.com/albanul/konung-go/releases) (`konung-server-…-windows.exe`, or `….tar.gz` for macOS and Linux: unpack it).
+2. Put it into the original game's folder, next to `GAME.RES`, `MAPS.RES` and `konung.exe`.
+3. Run it: double-click it (Windows), or `./konung-server` in a terminal (macOS, Linux). macOS, the first time: right-click → **Open** → **Open**.
+
+It prints something like:
+
+```
+«Home Server»: TCP and WebSocket (browsers) [::]:7777, 16 players, 180-minute sessions, …
+players join at 192.168.1.20:7777 (the game: «Сетевая игра»; a browser game: the server's address)
+world: 20 maps running on the server clock
 ```
 
-The first start takes a while (it builds the server and the browser version). When it is done it prints something like:
-
-```
-Started. Players connect to this machine's address, port 7777.
-Browser game: on this machine http://localhost:7777/ ; for others on the network:
-    http://192.168.1.20:7777/
-```
-
-* **You** open `http://localhost:7777/` in your browser.
-* **Others on your network** open the other address (`http://192.168.1.20:7777/` in this example; yours will differ).
-* The server keeps running in the background, also after you close the terminal.
-* **After a restart of the computer:** Docker starts the server again by itself. With Podman, run `scripts/konung-server.sh start` again, or once `systemctl --user enable podman-restart.service` (Linux) so it starts by itself too.
-* **Windows (WSL):** the address printed under «for others» is WSL's internal one and does not work from other computers. Use your Windows computer's address instead: run `ipconfig` in a Windows Command Prompt and take the «IPv4 Address» (for example `http://192.168.1.20:7777/`).
+* Keep the window open while you play; closing it (or Ctrl+C) stops the server.
+* On the first run it writes `konung-server.conf` (the settings) next to itself and makes the folder `server-data` there.
+* If the game's folder cannot be written (for example under `C:\Program Files`), the settings and accounts go to `konung-server` in your user's config folder; the server says so.
+* The server finds the game's files in its own folder; elsewhere it looks in `assets/Konung` near it. `-game FOLDER` names another.
 
 ### Let the others in: the firewall
 
 Other computers reach the server on **port 7777** (TCP, and UDP for the desktop game's server search). If they cannot reach it, open the port:
 
+* **Windows, macOS:** allow the program when the system asks; otherwise in the firewall settings.
 * **Fedora:** `sudo firewall-cmd --permanent --add-port=7777/tcp --add-port=7777/udp && sudo firewall-cmd --reload`
 * **Ubuntu:** `sudo ufw allow 7777`
-* **macOS, Windows:** allow it when the system asks; otherwise in the firewall settings, for Docker / Podman.
 
 Playing over the internet (not just your network) needs port 7777 forwarded on your router to this computer. Look up "port forwarding" for your router.
 
-### Everyday commands
-
-| Command | What it does |
-|---|---|
-| `scripts/konung-server.sh status` | is the server running? |
-| `scripts/konung-server.sh logs` | watch what happens (who joins, kills, sessions); Ctrl+C to leave |
-| `scripts/konung-server.sh stop` | stop the server |
-| `scripts/konung-server.sh start` | start it again |
-| `scripts/konung-server.sh restart` | stop and start (after changing the settings) |
-| `scripts/konung-server.sh update` | after downloading a new version of this project: rebuild everything and restart. Accounts and progress are kept |
-| `scripts/konung-server.sh reset` | delete the server **and all accounts** (asks first) |
-
 ### Server settings
 
-1. Copy `konung-server.conf.example` to `konung-server.conf` (in the project folder).
-2. Edit it with any text editor: the server's name, the number of players, the session length, the world speed, whether teammates can hurt each other, how many amulets win a session. Every setting is explained in the file.
-3. Run `scripts/konung-server.sh restart`.
+Open `konung-server.conf` next to the server in any text editor. Every setting is explained and commented out (the default applies); remove the `#` of a setting to change it: the server's name, the number of players, the session length, the world speed, whether teammates can hurt each other, how many amulets win a session. Save, stop the server and start it again.
 
-**Where everything is kept:** accounts, heroes and the rating live in a container volume called `konung-data`. It survives `stop`, `restart` and `update`; only `reset` deletes it.
+### Starting from scratch
+
+Accounts, heroes and the rating live in one file, `server-data/konung.db`. Stop the server, delete that file and start it again: it makes a new empty one. Delete it also to reset everyone's progress. The settings file stays.
 
 ## Join a network game
 
-**In the browser** (nothing to install):
+**In the desktop game:**
 
-1. Open the address the host gives you, for example `http://192.168.1.20:7777/`.
-2. Click the page to start (browsers allow sound only after a click).
-3. In the menu choose **«Сетевая игра»**, then **«Новая игра»**.
-4. Type a name and a password. The first time, this creates your account on that server; remember the password.
-5. The server appears in the list. Choose it, pick your hero by clicking one of the three portraits (Волк, Драгомир or Михаил: the hero decides your team) and press **Ok**.
+1. In the menu choose **«Сетевая игра»**, then **«Новая игра»**.
+2. Type a name and a password. The first time, this creates your account on that server; remember the password.
+3. The desktop game finds servers on your network by itself. A server elsewhere: type its address (for example `192.168.1.20`) in the address field and press Enter.
+4. Choose the server, pick your hero by clicking one of the three portraits (Волк, Драгомир or Михаил: the hero decides your team) and press **Ok**.
 
-**In the desktop game:** the same, from «Сетевая игра». The desktop game finds servers on your network by itself. A server elsewhere: type its address (for example `192.168.1.20`) in the address field and press Enter.
+**In the browser:** the same, on the browser game's page (the host of the page gives you its address; the server does not host it). Click the page to start (browsers allow sound only after a click), then type the server's address (for example `192.168.1.20:7777`) in the address field.
 
 **Your own new hero:** «Новый герой» in the network menu creates a hero with your choice of class, skills, looks and clan.
 
@@ -210,7 +193,7 @@ The game's films (intro, endings) are in an old Windows video format. Convert th
 scripts/convert-films.sh
 ```
 
-It takes a while (about 19 films). Without converted films the game simply skips them. After converting, run `scripts/konung-server.sh update` if you host, so the browser version gets them too.
+It takes a while (about 19 films). Without converted films the game simply skips them. After converting, rebuild the browser version (`go run ./cmd/web-build`) so it gets them too.
 
 ## Controls
 
@@ -246,16 +229,16 @@ The goal of the network game: three parts of the dragon's amulet lie in the worl
 | A script says «Need podman or docker» | install one of them ([Step 2](#step-2-the-tools)); on macOS/Windows start Podman Desktop / Docker Desktop first |
 | The game does not start, or `check-files.sh` reports MISSING | copy the whole game folder into `assets/Konung` ([Step 1](#step-1-the-game-files)) |
 | No «Сетевая игра» in the menu | the network version's files are missing: `scripts/check-files.sh` names them |
-| The browser does not show the server in the list | open `http://<server address>:7777/info`: it should show a short text with the server's name. If it does not load, the server is not reachable (firewall, wrong address). If it loads but shows something else, the server is an old version: `scripts/konung-server.sh update` |
-| The desktop game does not find a server on another computer | type the server's address in the address field and press Enter; the automatic search may not pass every network. Hosts on Linux can also try `KONUNG_NETWORK=host scripts/konung-server.sh restart` |
-| The page `http://…:7777/` does not load on other computers | the firewall ([Let the others in](#let-the-others-in-the-firewall)), or a wrong address: use the one `start` printed (on Windows, the Windows computer's address from `ipconfig`) |
+| The browser does not show the server in the list | type the server's address (`host:7777`) in the address field; the page's own host is the only one it asks by itself. Open `http://<server address>:7777/info` to check: it should show a short text with the server's name. If it does not load, the server is not reachable (firewall, wrong address) |
+| The desktop game does not find a server on another computer | type the server's address in the address field and press Enter; the automatic search may not pass every network |
+| Players cannot reach the server | the firewall ([Let the others in](#let-the-others-in-the-firewall)), or a wrong address: use one of those the server printed at start (`players join at …`) |
 | After an update the browser still shows the old game | reload the page with Ctrl+Shift+R (Cmd+Shift+R on macOS) |
 | macOS: «cannot be opened because the developer cannot be verified» | right-click the program → Open → Open (only the first time) |
 | Linux: «error while loading shared libraries» | install the graphics and sound libraries: `sudo dnf install mesa-libGL alsa-lib` (Fedora) or `sudo apt install libgl1 libasound2` (Ubuntu) |
 | Films do not play | convert them ([Films](#films)) |
 | The page is on `https://…` and finds no server | browsers block unencrypted game connections from secure pages: use `http://` on your network |
 
-The server's log (`scripts/konung-server.sh logs`) usually tells what went wrong.
+The server's window (its log) usually tells what went wrong.
 
 ## For developers
 
@@ -267,13 +250,12 @@ The server's log (`scripts/konung-server.sh logs`) usually tells what went wrong
 
 ```bash
 go run ./cmd/konung                              # desktop game (run from the repository root)
-go run ./cmd/konung-server -data /tmp/konung-data -web output/web
-                                                 # server; -web serves the browser game on its port
+go run ./cmd/konung-server -data /tmp/konung-data   # server (from the repository root it finds assets/Konung)
 go run ./cmd/web-build -serve :8080              # browser build into output/web, served on :8080
 go run ./cmd/video-convert assets/Konung/Video   # convert the films (needs ffmpeg with WMV3, libsvtav1, libvorbis)
 ```
 
-The server reads `GAME.RES`, `MAPS.RES`, `GRAPH.RES`, `OBJECTS.RES`, `konung.exe`, `GAME.0`–`GAME.2` and `QUESTR.RES` from its data folder, else from the game folder (`-game`; by default `assets/Konung` in the working folder, next to the program or above). In a bundle (a `web` folder next to it) its data folder defaults to `server-data` next to it, and it serves the bundle's page with the game files straight from the game folder (`internal/webgame`), never the host's `LAN.CFG`, `HISCORES.DAT`, settings or saves. Its settings: `konung-server.conf.example`. The browser build without Go on the host: build `output/web` with Go, then `./konung-web -build=false -serve :8080` (`go build -o konung-web ./cmd/web-build`); details in [docs/konung_web.md](docs/konung_web.md).
+The server reads `GAME.RES`, `MAPS.RES`, `GRAPH.RES`, `OBJECTS.RES`, `konung.exe`, `GAME.0`–`GAME.2` and `QUESTR.RES` from its data folder, else from the game folder (`-game`; by default the program's own folder when it has `GAME.RES`, else the working folder, else `assets/Konung` near it). Put in a game folder it keeps `server-data` and `konung-server.conf` there (`cmd/konung-server/konung-server.conf.example` is the template it writes). It takes TCP, WebSocket and `/info` on its port and does not host the browser page: build that with Go and serve it with `go run ./cmd/web-build -serve :8080` (without Go on the host: `go build -o konung-web ./cmd/web-build`, then `./konung-web -build=false -serve :8080`); details in [docs/konung_web.md](docs/konung_web.md).
 
 ### The scripts
 
@@ -281,9 +263,8 @@ The server reads `GAME.RES`, `MAPS.RES`, `GRAPH.RES`, `OBJECTS.RES`, `konung.exe
 |---|---|
 | `scripts/check-files.sh [folder]` | checks the game files |
 | `scripts/build-game.sh [windows\|mac\|linux\|all]` | builds the desktop game in a Go container → `output/game/` |
-| `scripts/konung-server.sh <command>` | the server in a container (start, stop, update, logs, web, …; environment variables in the script's header) |
 | `scripts/convert-films.sh [-force]` | converts the films in a container with ffmpeg |
-| `scripts/bundle.sh` | builds the release bundles for every system into `dist/` (needs Go; the GitHub workflow `.github/workflows/release.yml` runs it on every push: a push to `main` replaces the pre-release «latest», a tag `v*` makes a release) |
+| `scripts/bundle.sh` | builds the release downloads for every system into `dist/` (the game bundles and the single-file servers) (needs Go; the GitHub workflow `.github/workflows/release.yml` runs it on every push: a push to `main` replaces the pre-release «latest», a tag `v*` makes a release) |
 
 All of them use Podman or Docker (`KONUNG_ENGINE=docker` to choose).
 

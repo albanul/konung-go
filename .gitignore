@@ -8,3 +8,6 @@ konung
 main
 konung-web
 dist/
+
+# the host's own server settings (written by konung-server next to itself)
+/konung-server.conf

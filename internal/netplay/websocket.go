@@ -84,10 +84,9 @@ func (p *peekedConn) Read(b []byte) (int, error) { return p.r.Read(b) }
 
 // webState is the web server for browsers (started on first use).
 type webState struct {
-	once  sync.Once
-	ln    *chanListener
-	srv   *http.Server
-	files http.Handler // the browser build (ServeFiles); nil: none
+	once sync.Once
+	ln   *chanListener
+	srv  *http.Server
 }
 
 // webListener is the web server's listener: the connections sniff hands
@@ -102,19 +101,9 @@ func (s *Server) webListener() *chanListener {
 	return w.ln
 }
 
-// ServeFiles serves the browser build of the game (h, e.g. an
-// http.FileServer of output/web) on the game port: every request that is
-// neither /info nor a WebSocket goes to h, so http://server:port/ is the
-// game, and the page finds its server without typing (the page's host).
-func (s *Server) ServeFiles(h http.Handler) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.web.files = h
-}
-
-// serveWeb is the web server: GET /info answers the session, a WebSocket
-// request joins the session, anything else is a file of the browser build
-// (ServeFiles; without it a WebSocket is expected).
+// serveWeb is the web server: GET /info answers the session and a WebSocket
+// request joins the session; the page of the browser game is hosted
+// elsewhere (cmd/web-build -serve), so any other request is refused.
 func (s *Server) serveWeb(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/info" {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
@@ -122,11 +111,8 @@ func (s *Server) serveWeb(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(s.Session())
 		return
 	}
-	s.mu.Lock()
-	files := s.web.files
-	s.mu.Unlock()
-	if files != nil && !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
-		files.ServeHTTP(w, r)
+	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+		http.NotFound(w, r)
 		return
 	}
 	// Any page may connect (a LAN game: the server has no origin to trust).
