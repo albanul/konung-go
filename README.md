@@ -23,19 +23,19 @@ The game's own files (pictures, maps, sounds) are **not** included. You need you
 
 Ready-to-run downloads for every system are on the project's [Releases page](https://github.com/albanul/konung-go/releases): **«Latest build (main)»** is always the newest, numbered versions (`v1.0`, …) are the stable ones. Nothing to install, no terminal.
 
-1. Download the **game** for your computer:
+1. Download the **game** for your computer (one file):
 
    | Your computer | Game |
    |---|---|
-   | Windows | `konung-…-windows.zip` |
-   | Mac with Apple silicon (M1, M2, M3, …) | `konung-…-macos-apple-silicon.zip` |
-   | Mac with an Intel processor | `konung-…-macos-intel.zip` |
-   | Linux PC | `konung-…-linux.tar.gz` |
-   | Linux on ARM (Raspberry Pi 4/5, …) | `konung-…-linux-arm64.tar.gz` |
+   | Windows | `konung-remake-…-windows.exe` |
+   | Mac with Apple silicon (M1, M2, M3, …) | `konung-remake-…-macos-apple-silicon.tar.gz` |
+   | Mac with an Intel processor | `konung-remake-…-macos-intel.tar.gz` |
+   | Linux PC | `konung-remake-…-linux.tar.gz` |
+   | Linux on ARM (Raspberry Pi 4/5, …) | `konung-remake-…-linux-arm64.tar.gz` |
 
-2. Unpack it anywhere.
-3. Copy **everything** from the original game's folder (the one with `konung.exe`, `GRAPH.RES`, `KONUNG.1`, …) into the bundle's `assets/Konung` folder.
-4. **Play alone:** double-click `konung` (`konung.exe` on Windows).
+2. Put it into the **original game's folder** (the one with `konung.exe`, `GRAPH.RES`, `KONUNG.1`, …). On macOS and Linux unpack the `.tar.gz` first. It is called `konung-remake` so it does not replace the original's `konung.exe`.
+3. **Play alone:** double-click `konung-remake` (`konung-remake.exe` on Windows). It uses the original's own saves and settings files in that folder (if the folder cannot be written, e.g. Program Files, they go to `konung-remake` in your user's settings folder).
+4. Optional: [convert the films](#films).
 5. **Play together on your network:** one computer hosts the **server**, a separate single-file download:
 
    | Your computer | Server |
@@ -48,7 +48,7 @@ Ready-to-run downloads for every system are on the project's [Releases page](htt
 
    Put it into the **original game's folder** (the one with `GAME.RES`) and run it: a window shows what it does and the addresses players join at; keep it open while you play. Then everyone joins from the game's menu «Сетевая игра». See [Host a network game](#host-a-network-game).
 
-* **macOS**, the first time: right-click the program → **Open** → **Open** (it is not from the App Store). If macOS says it is «damaged», run `xattr -dr com.apple.quarantine <the bundle folder>` in Terminal.
+* **macOS**, the first time: right-click the program → **Open** → **Open** (it is not from the App Store). If macOS says it is «damaged», run `xattr -dr com.apple.quarantine <the game folder>` in Terminal.
 * The films need a one-time conversion ([Films](#films)); without it the game skips them.
 
 These downloads are all you need to play and to host. The steps from [Step 1](#step-1-the-game-files) on are for building the desktop game (or the browser version) yourself from this project; the server needs no building.
@@ -123,21 +123,14 @@ Every command in this guide is typed in that terminal, followed by Enter. The fi
 
    | System | The program | How |
    |---|---|---|
-   | Windows | `output/game/windows/konung.exe` | double-click |
-   | macOS (M1/M2/M3…) | `output/game/mac/konung-apple-silicon` | the first time: right-click → **Open** → **Open** (macOS warns about programs from outside the App Store); later: double-click |
-   | macOS (Intel) | `output/game/mac/konung-intel` | as above |
-   | Linux | `output/game/linux/konung` | double-click, or `output/game/linux/konung` in the terminal |
+   | Windows | `output/game/windows/konung-remake.exe` | double-click |
+   | macOS (M1/M2/M3…) | `output/game/mac/konung-remake-apple-silicon` | the first time: right-click → **Open** → **Open** (macOS warns about programs from outside the App Store); later: double-click |
+   | macOS (Intel) | `output/game/mac/konung-remake-intel` | as above |
+   | Linux | `output/game/linux/konung-remake` | double-click, or run it in the terminal |
 
-The game opens fullscreen at 800×600. It finds the game files in `assets/Konung` next to the program or in a folder above it. Your saves and settings (`KONUNG.SAV`, `KONUNG.SA0`…`SA9`, `KONUNG.CFG`) are kept in `assets/Konung`.
+The game opens fullscreen at 800×600. It looks for the game files in its own folder, then in the working folder, then in `assets/Konung` next to the program or in a folder above it (so it runs from `output/game/...` here). Your saves and settings (`KONUNG.SAV`, `KONUNG.SA0`…`SA9`, `KONUNG.CFG`) are the original's own files in the game folder.
 
-**Playing on another computer:** copy the program and the game files together, in this layout:
-
-```
-any-folder/
-  konung.exe                  (or konung-apple-silicon, konung-intel, konung)
-  assets/
-    Konung/                   (the whole game folder)
-```
+**Playing on another computer:** copy the program (`konung-remake.exe`, `konung-remake-apple-silicon`, `konung-remake-intel` or `konung-remake`) into the original game's folder there, next to `konung.exe`, and start it.
 
 **Playing in the browser:** the browser version is built and served with Go (`go run ./cmd/web-build -serve :8080`, see [For developers](#for-developers); it needs Go, not a container), then open `http://localhost:8080/`. The network server does not host this page: whoever wants browser players serves it.
 
@@ -237,7 +230,7 @@ The goal of the network game: three parts of the dragon's amulet lie in the worl
 | Problem | What to do |
 |---|---|
 | A script says «Need podman or docker» | install one of them ([Step 2](#step-2-the-tools)); on macOS/Windows start Podman Desktop / Docker Desktop first |
-| The game does not start, or `check-files.sh` reports MISSING | copy the whole game folder into `assets/Konung` ([Step 1](#step-1-the-game-files)) |
+| The game does not start, or `check-files.sh` reports MISSING | put the program into the original game's folder, or (when building from source) copy the whole game folder into `assets/Konung` ([Step 1](#step-1-the-game-files)) |
 | No «Сетевая игра» in the menu | the network version's files are missing: `scripts/check-files.sh` names them |
 | The browser does not show the server in the list | type the server's address (`host:7777`) in the address field; the page's own host is the only one it asks by itself. Open `http://<server address>:7777/info` to check: it should show a short text with the server's name. If it does not load, the server is not reachable (firewall, wrong address) |
 | The desktop game does not find a server on another computer | type the server's address in the address field and press Enter; the automatic search may not pass every network |

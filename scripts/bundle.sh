@@ -5,14 +5,13 @@
 #   scripts/bundle.sh            all downloads
 #   VERSION=v1.2 scripts/bundle.sh   names them ...-v1.2-<system>...
 #
-# Two kinds:
-#   * the game: konung-<version>-<system>.zip/.tar.gz with the game, an empty
-#     assets/Konung/ for the game files and README.txt;
-#   * the server: konung-server-<version>-<system>.exe (Windows) or .tar.gz
-#     (the program alone, which keeps its execute permission). It is put into
-#     the original game's folder and started there.
-# The game files themselves are never included (they belong to the game's
-# rights holders): the player copies them in once.
+# Both are single files, put into the ORIGINAL game's folder (next to its
+# konung.exe) and started there:
+#   * the game: konung-remake-<version>-<system>.exe (Windows) or .tar.gz;
+#   * the server: konung-server-<version>-<system>.exe (Windows) or .tar.gz.
+# The .tar.gz holds the program alone, which keeps its execute permission.
+# The original game's files are never included (they belong to its
+# rights holders): the player already has them.
 #
 # Everything cross-compiles without a C compiler: Ebitengine and its sound
 # library load the system's graphics and sound libraries at run time.
@@ -28,33 +27,20 @@ mkdir -p "$work"
 
 say() { printf '%s\n' "$*"; }
 
-# bundle <system> <goos> <goarch> <game: yes/no> (the game, when yes)
-# server <system> <goos> <goarch>
-bundle() {
-	local name=$1 goos=$2 goarch=$3 game=$4
-	local dir=$work/konung-$version-$name ext=""
-	[[ $goos == windows ]] && ext=.exe
-	say "Bundling $name ..."
-	mkdir -p "$dir/assets/Konung"
-	if [[ $game == yes ]]; then
-		local ld="-s -w"
-		[[ $goos == windows ]] && ld="-s -w -H=windowsgui" # no console window
-		CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags="$ld" -o "$dir/konung$ext" ./cmd/konung
+# game <system> <goos> <goarch>: the game program alone.
+game() {
+	local name=$1 goos=$2 goarch=$3
+	say "Game for $name ..."
+	local ld="-s -w"
+	[[ $goos == windows ]] && ld="-s -w -H=windowsgui" # no console window
+	if [[ $goos == windows ]]; then
+		CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags="$ld" -o "$dist/konung-remake-$version-$name.exe" ./cmd/konung
+	else
+		local dir=$work/game-$name
+		mkdir -p "$dir"
+		CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags="$ld" -o "$dir/konung-remake" ./cmd/konung
+		tar -czf "$dist/konung-remake-$version-$name.tar.gz" -C "$dir" konung-remake
 	fi
-	cp scripts/bundle-README.txt "$dir/README.txt"
-	cp scripts/bundle-assets-README.txt "$dir/assets/Konung/PUT-THE-GAME-FILES-HERE.txt"
-	(
-		cd "$work"
-		if [[ $goos == linux ]]; then
-			tar -czf "$dist/konung-$version-$name.tar.gz" "konung-$version-$name"
-		else
-			if command -v zip >/dev/null; then
-				zip -qr "$dist/konung-$version-$name.zip" "konung-$version-$name"
-			else # Python's zip keeps the programs' execute permission too
-				python3 -m zipfile -c "$dist/konung-$version-$name.zip" "konung-$version-$name"
-			fi
-		fi
-	)
 }
 
 # server <system> <goos> <goarch>: the server program alone.
@@ -76,11 +62,11 @@ server macos-apple-silicon darwin arm64
 server macos-intel darwin amd64
 server linux linux amd64
 server linux-arm64 linux arm64
-bundle windows windows amd64 yes
-bundle macos-apple-silicon darwin arm64 yes
-bundle macos-intel darwin amd64 yes
-bundle linux linux amd64 yes
-bundle linux-arm64 linux arm64 yes
+game windows windows amd64
+game macos-apple-silicon darwin arm64
+game macos-intel darwin amd64
+game linux linux amd64
+game linux-arm64 linux arm64
 rm -rf "$work"
 say "Bundles in dist/:"
 ls -la "$dist"

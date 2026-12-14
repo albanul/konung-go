@@ -3,17 +3,15 @@
 # needs only podman or docker, not Go.
 #
 #   scripts/build-game.sh            the game for this computer's system
-#   scripts/build-game.sh windows    output/game/windows/konung.exe
-#   scripts/build-game.sh mac        output/game/mac/konung-apple-silicon and konung-intel
-#   scripts/build-game.sh linux      output/game/linux/konung (64-bit PC)
+#   scripts/build-game.sh windows    output/game/windows/konung-remake.exe
+#   scripts/build-game.sh mac        output/game/mac/konung-remake-apple-silicon and konung-remake-intel
+#   scripts/build-game.sh linux      output/game/linux/konung-remake (64-bit PC)
 #   scripts/build-game.sh all        all of them
 #
-# The game looks for the game files in assets/Konung next to the program or
-# in a folder above it, so it runs from output/game/... in this repository.
-# To play on another computer, copy the program together with assets/Konung:
-#
-#   some-folder/konung.exe
-#   some-folder/assets/Konung/...   (the installed game)
+# The program is called konung-remake (not konung: that is the original's
+# own file). Copy it into the ORIGINAL game's folder, next to konung.exe and
+# GRAPH.RES, and start it there. In this repository it also runs from
+# output/game/... with the files in assets/Konung.
 #
 # Environment variables:
 #   KONUNG_GO_IMAGE=docker.io/library/golang:1.26   the Go image
@@ -48,21 +46,21 @@ run_go() {
 }
 
 windows() {
-	say "Building output/game/windows/konung.exe ..."
-	run_go "CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags='-s -w -H=windowsgui' -o output/game/windows/konung.exe ./cmd/konung"
+	say "Building output/game/windows/konung-remake.exe ..."
+	run_go "CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags='-s -w -H=windowsgui' -o output/game/windows/konung-remake.exe ./cmd/konung"
 }
 
 mac() {
-	say "Building output/game/mac/konung-apple-silicon and konung-intel ..."
-	run_go "CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags='-s -w' -o output/game/mac/konung-apple-silicon ./cmd/konung &&
-		CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o output/game/mac/konung-intel ./cmd/konung"
+	say "Building output/game/mac/konung-remake-apple-silicon and konung-remake-intel ..."
+	run_go "CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags='-s -w' -o output/game/mac/konung-remake-apple-silicon ./cmd/konung &&
+		CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o output/game/mac/konung-remake-intel ./cmd/konung"
 }
 
 linux() {
 	# No C needed: Ebitengine loads the system's graphics and sound libraries
 	# when the game starts.
-	say "Building output/game/linux/konung ..."
-	run_go "CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o output/game/linux/konung ./cmd/konung"
+	say "Building output/game/linux/konung-remake ..."
+	run_go "CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o output/game/linux/konung-remake ./cmd/konung"
 }
 
 target=${1:-}
@@ -80,7 +78,7 @@ mac) mac ;;
 linux) linux ;;
 all) windows; mac; linux ;;
 *)
-	sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 	;;
 esac

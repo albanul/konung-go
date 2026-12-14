@@ -12,10 +12,65 @@ import (
 	"konung1.5/internal/resfmt"
 )
 
-// FindGameResource finds a resource by its repository-relative path, in the
-// working directory, the program's directory, the source directory or one of
-// their parents. In the
-// browser the path is relative to the page.
+// isGameFolder reports whether dir holds the game's GRAPH.RES (any case).
+func isGameFolder(dir string) bool {
+	return dir != "" && gamefs.Exists(filepath.Join(dir, "GRAPH.RES"))
+}
+
+// FindGameDir finds the game's folder: the program's own folder when it is
+// the original game's (the intended setup: the program put next to
+// konung.exe), else the working folder, else assets/Konung in the working
+// folder, next to the program or in a folder above either (the repository).
+// In the browser it is the page's assets/Konung.
+func FindGameDir() (string, error) {
+	const bad = "could not find the game files: put konung-remake into the original game's folder (the one with konung.exe and GRAPH.RES)"
+	if runtime.GOOS == "js" {
+		if gamefs.Exists("assets/Konung/GRAPH.RES") {
+			return "assets/Konung", nil
+		}
+		return "", fmt.Errorf("assets/Konung is not served next to the page (see cmd/web-build)")
+	}
+	var exeDir string
+	if exe, err := os.Executable(); err == nil {
+		if real, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = real
+		}
+		exeDir = filepath.Dir(exe)
+	}
+	cwd, _ := os.Getwd()
+	for _, d := range []string{exeDir, cwd} {
+		if isGameFolder(d) {
+			return d, nil
+		}
+	}
+	roots := []string{cwd, exeDir}
+	if _, sourceFile, _, ok := runtime.Caller(0); ok {
+		roots = append(roots, filepath.Dir(sourceFile))
+	}
+	seen := make(map[string]bool)
+	for _, root := range roots {
+		if root == "" {
+			continue
+		}
+		for dir := root; ; dir = filepath.Dir(dir) {
+			if !seen[dir] {
+				seen[dir] = true
+				if c := filepath.Join(dir, "assets", "Konung"); isGameFolder(c) {
+					return c, nil
+				}
+			}
+			if parent := filepath.Dir(dir); parent == dir {
+				break
+			}
+		}
+	}
+	return "", fmt.Errorf("%s", bad)
+}
+
+// FindGameResource finds a resource by its repository-relative path
+// ("assets/Konung/GRAPH.RES"): the file's name inside the game's folder
+// (FindGameDir), so every resource comes from one folder. In the browser the
+// path is relative to the page.
 func FindGameResource(resourceRelativePath string) (string, error) {
 	if runtime.GOOS == "js" {
 		if gamefs.Exists(resourceRelativePath) {
@@ -23,40 +78,15 @@ func FindGameResource(resourceRelativePath string) (string, error) {
 		}
 		return "", fmt.Errorf("%s is not served next to the page (see cmd/web-build)", resourceRelativePath)
 	}
-	var roots []string
-	if cwd, err := os.Getwd(); err == nil {
-		roots = append(roots, cwd)
+	dir, err := FindGameDir()
+	if err != nil {
+		return "", err
 	}
-	// Next to the program too: a double-clicked game starts in the user's
-	// home folder (macOS Finder, desktop shortcuts), not in its own.
-	if exe, err := os.Executable(); err == nil {
-		if real, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = real
-		}
-		roots = append(roots, filepath.Dir(exe))
+	p := filepath.Join(dir, filepath.Base(resourceRelativePath))
+	if !gamefs.Exists(p) {
+		return "", fmt.Errorf("%s is missing in %s", filepath.Base(resourceRelativePath), dir)
 	}
-	if _, sourceFile, _, ok := runtime.Caller(0); ok {
-		roots = append(roots, filepath.Dir(sourceFile))
-	}
-
-	seen := make(map[string]bool)
-	for _, root := range roots {
-		for dir := root; ; dir = filepath.Dir(dir) {
-			if !seen[dir] {
-				seen[dir] = true
-				candidate := filepath.Join(dir, resourceRelativePath)
-				if gamefs.Exists(candidate) {
-					return candidate, nil
-				}
-			}
-			parent := filepath.Dir(dir)
-			if parent == dir {
-				break
-			}
-		}
-	}
-
-	return "", fmt.Errorf("could not find %s next to the program, in the working directory or their parents: put the game files in assets/Konung next to the program", resourceRelativePath)
+	return p, nil
 }
 
 // loadType5File reads a Type 5 .RES file and decodes all its frames.
