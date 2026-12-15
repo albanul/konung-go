@@ -18,18 +18,18 @@ import (
 // konung.exe and GAME.RES) and started there, by a double click or in a
 // terminal:
 //
-//	<game folder>/konung-server(.exe)
-//	<game folder>/konung-server.conf     the settings (written on the first run)
+//	<game folder>/konung-remake-server(.exe)
+//	<game folder>/konung-remake-server.conf     the settings (written on the first run)
 //	<game folder>/server-data/           accounts and progress (konung.db)
 //	<game folder>/GAME.RES, MAPS.RES …   the game's own files
 //
 // When that folder cannot be written (Windows' Program Files) the data
-// folder is konung-server in the user's config folder instead.
+// folder is konung-remake-server in the user's config folder instead.
 
 // exampleConf is the settings file with every setting and its explanation;
 // the first run writes it next to the program with the settings commented out.
 //
-//go:embed konung-server.conf.example
+//go:embed konung-remake-server.conf.example
 var exampleConf string
 
 // exeDir is the folder of the running program ("" if unknown).
@@ -142,7 +142,7 @@ func resolveDataDir(asked string) (string, error) {
 	if cerr != nil {
 		return next, err
 	}
-	fallback := filepath.Join(cfg, "konung-server")
+	fallback := filepath.Join(cfg, "konung-remake-server")
 	if ferr := writable(fallback); ferr != nil {
 		return fallback, ferr
 	}
@@ -169,17 +169,17 @@ func commentedExample() string {
 }
 
 // seedConfig writes the settings file on the first run in a game folder:
-// konung-server.conf next to the program, or server.conf in dataDir when
+// konung-remake-server.conf next to the program, or server.conf in dataDir when
 // the program's folder cannot be written. It does nothing when a settings
 // file already exists.
 func seedConfig(dataDir string) {
 	exe := exeDir()
-	for _, p := range []string{filepath.Join(dataDir, "server.conf"), filepath.Join(exe, "konung-server.conf")} {
+	for _, p := range []string{filepath.Join(dataDir, "server.conf"), filepath.Join(exe, "konung-remake-server.conf")} {
 		if _, err := os.Stat(p); err == nil {
 			return
 		}
 	}
-	for _, p := range []string{filepath.Join(exe, "konung-server.conf"), filepath.Join(dataDir, "server.conf")} {
+	for _, p := range []string{filepath.Join(exe, "konung-remake-server.conf"), filepath.Join(dataDir, "server.conf")} {
 		if err := os.WriteFile(p, []byte(commentedExample()), 0o644); err == nil {
 			log.Printf("settings file written: %s (edit it and start the server again)", p)
 			return

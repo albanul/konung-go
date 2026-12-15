@@ -54,6 +54,9 @@ type ServerConfig struct {
 	// Speed is the world speed for everyone (0 normal … MaxSpeed triple,
 	// the single-player numpad +/−); clients cannot change it.
 	Speed int
+	// ClientFiles returns one of the network version's client files
+	// (ClientFileNames) for GET /files; nil serves none.
+	ClientFiles func(name string) ([]byte, bool)
 }
 
 // AccountStore keeps the players' accounts on a dedicated server, as the LAN
@@ -123,9 +126,10 @@ type serverPlayer struct {
 // the same order as the list. Queueing never blocks (Conn.Send enqueues or
 // disconnects a stalled peer), so this cannot deadlock like go-tetris did.
 type Server struct {
-	cfg  ServerConfig
-	ln   net.Listener
-	port int
+	cfg   ServerConfig
+	files clientFiles
+	ln    net.Listener
+	port  int
 
 	mu      sync.Mutex
 	players map[string]*serverPlayer

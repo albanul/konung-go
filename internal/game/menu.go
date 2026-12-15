@@ -58,6 +58,11 @@ type Menu struct {
 	// the LAN files are missing from the game folder; the item is hidden then).
 	lan   *lanUI
 	inLAN bool
+	// lanDir holds the LAN files; lanFetch is the screen that fetches them
+	// from a server while lan is nil (the files are missing).
+	lanDir     string
+	lanFetch   *lanFetch
+	inLANFetch bool
 	// lanWorld: the running game is a LAN world (no saving; leaving it for
 	// a single-player game drops the connection).
 	lanWorld bool
@@ -93,7 +98,7 @@ func (m *Menu) firstItem() int {
 // «Сохранить игру» only in a game, «Сетевая игра» only without one.
 func (m *Menu) visible(i int) bool {
 	if i == itemNetwork {
-		return !m.running && m.lan != nil
+		return !m.running && (m.lan != nil || m.lanFetch != nil)
 	}
 	if i == itemSave && m.lanWorld {
 		return false // a LAN world is not saved as a single-player game
@@ -218,31 +223,50 @@ func New(resourcePath, graphPath string) (*Menu, error) {
 		b := menuButtons800[i]
 		m.buttonRects[i] = rect{x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1]}
 	}
-	// «Сетевая игра» only when the LAN version's files are installed (in the
-	// game folder): LAN_KONG.EXE (layout, texts), ME800R.RES, PLAY800R.RES
-	// (and NEW800R.RES for «Новый герой»).
-	mePath, err1 := FindGameResource("assets/Konung/ME800R.RES")
-	playPath, err2 := FindGameResource("assets/Konung/PLAY800R.RES")
-	if err1 == nil && err2 == nil {
-		newPath, _ := FindGameResource("assets/Konung/NEW800R.RES") // «Новый герой»; optional
-		lan, err := newLANUI(gameDir, assets, mePath, playPath, newPath)
-		if err != nil {
-			log.Printf("LAN screens unavailable: %v", err)
-		} else {
-			labels, err := networkButton()
-			if err != nil {
-				return nil, err
-			}
-			m.lan = lan
-			lan.config = &m.config
-			lan.writeSettings = func(video int32) {
-				m.settings.video = video // one video mode for both screens
-				m.writeConfig()
-			}
-			m.buttons[itemNetwork] = [2]*ebiten.Image{toEbiten(labels[0]), toEbiten(labels[1])}
-			b := labels[0].Bounds()
-			m.buttonRects[itemNetwork] = rect{x: networkLabelX, y: networkLabelY, w: b.Dx(), h: b.Dy()}
+	// «Сетевая игра»: the LAN screens run on the network version's files, from
+	// the game folder or the cache of those fetched from a server; without
+	// them the player first picks a server to take them from (lanfetch.go).
+	labels, err := networkButton()
+	if err != nil {
+		return nil, err
+	}
+	m.buttons[itemNetwork] = [2]*ebiten.Image{toEbiten(labels[0]), toEbiten(labels[1])}
+	lb := labels[0].Bounds()
+	m.buttonRects[itemNetwork] = rect{x: networkLabelX, y: networkLabelY, w: lb.Dx(), h: lb.Dy()}
+	buildLAN := func(dir string) error {
+		newPath := filepath.Join(dir, "NEW800R.RES") // «Новый герой»; optional
+		if !gamefs.Exists(newPath) {
+			newPath = ""
 		}
+		lan, err := newLANUI(gameDir, dir, assets, filepath.Join(dir, "ME800R.RES"), filepath.Join(dir, "PLAY800R.RES"), newPath)
+		if err != nil {
+			return err
+		}
+		m.lan, m.lanDir = lan, dir
+		lan.config = &m.config
+		lan.writeSettings = func(video int32) {
+			m.settings.video = video // one video mode for both screens
+			m.writeConfig()
+		}
+		return nil
+	}
+	if dir := lanFilesDir(gameDir); dir != "" {
+		if err := buildLAN(dir); err != nil {
+			log.Printf("LAN screens unavailable: %v", err)
+		}
+	}
+	if m.lan == nil {
+		m.lanFetch = newLANFetch(assets.largeFont, m.background, lanCacheDir(gameDir), func() {
+			dir := lanCacheDir(gameDir)
+			if err := buildLAN(dir); err != nil {
+				m.lanFetch.msg = "Ошибка: " + err.Error()
+				m.lanFetch.state = fetchList
+				return
+			}
+			m.lanFetch, m.inLANFetch = nil, false
+			m.lan.open()
+			m.inLAN = true
+		})
 	}
 	// State 9 (0x0043914B), after loading: POSTER.FLM, then the menu
 	// (state 7) with no game running.
@@ -318,6 +342,12 @@ func (m *Menu) Update() error {
 		if m.inNewHero {
 			m.inNewHero = false
 			m.running = false
+			return nil
+		}
+		if m.inLANFetch {
+			if m.lanFetch.escape() {
+				m.inLANFetch = false
+			}
 			return nil
 		}
 		// LAN screens (port addition): their own Escape (0x0042D90D).
@@ -408,6 +438,10 @@ func (m *Menu) Update() error {
 		m.updateSettings()
 		return nil
 	}
+	if m.inLANFetch {
+		m.lanFetch.update()
+		return nil
+	}
 	if m.inLAN {
 		left := m.lan.update()
 		if m.lan.endGame {
@@ -427,7 +461,7 @@ func (m *Menu) Update() error {
 		}
 		// The server answered «Ok»: enter the LAN world (state 10 → 1).
 		if at, hero, name := m.lan.takeStart(); at != nil {
-			w, err := m.assets.lanView(m.gameDir, m.lan.exe, *at, hero, m.lan.model, name)
+			w, err := m.assets.lanView(m.lanDir, m.lan.exe, *at, hero, m.lan.model, name)
 			if err != nil {
 				log.Printf("LAN world: %v", err)
 				m.lan.disconnect()
@@ -521,6 +555,11 @@ func (m *Menu) activate(item int) error {
 	case itemExit:
 		return ebiten.Termination
 	case itemNetwork:
+		if m.lan == nil {
+			m.lanFetch.open()
+			m.inLANFetch = true
+			break
+		}
 		m.lan.open()
 		m.inLAN = true
 	}
@@ -678,6 +717,11 @@ func (m *Menu) drawScreen(screen *ebiten.Image) {
 	}
 	if m.inNewHero {
 		m.newHero.draw(screen)
+		drawAt(screen, m.sword, mx-1, my-1)
+		return
+	}
+	if m.inLANFetch {
+		m.lanFetch.draw(screen)
 		drawAt(screen, m.sword, mx-1, my-1)
 		return
 	}

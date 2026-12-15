@@ -23,6 +23,7 @@ var (
 	mu       sync.Mutex
 	served   map[string]bool   // the manifest
 	written  map[string][]byte // files written by the game, mirrored in IndexedDB
+	picked   map[string]string // the original game's files the player picked: lower-case path -> stored name
 	jsHelper js.Value          // globalThis.konungFS from konungfs.js
 )
 
@@ -32,7 +33,7 @@ func clean(name string) string {
 
 func setup() error {
 	once.Do(func() {
-		served, written = map[string]bool{}, map[string][]byte{}
+		served, written, picked = map[string]bool{}, map[string][]byte{}, map[string]string{}
 		jsHelper = js.Global().Get("konungFS")
 		if jsHelper.IsUndefined() {
 			initErr = errors.New("gamefs: konungFS (konungfs.js) is not loaded")
@@ -46,6 +47,14 @@ func setup() error {
 		for _, line := range strings.Split(string(text), "\n") {
 			if line = strings.TrimSpace(line); line != "" {
 				served[clean(line)] = true
+			}
+		}
+		// The picked game folder's files (konungfs.js pickGame), matched
+		// case-insensitively like the original's Windows file system.
+		if names, err := await(jsHelper.Call("gameNames")); err == nil {
+			for i := 0; i < names.Length(); i++ {
+				n := names.Index(i).String()
+				picked[strings.ToLower(clean(n))] = n
 			}
 		}
 		// Saves and settings from earlier sessions.
@@ -111,6 +120,13 @@ func readFile(name string) ([]byte, error) {
 	if ok {
 		return append([]byte(nil), data...), nil
 	}
+	if key, ok := picked[strings.ToLower(name)]; ok {
+		v, err := await(jsHelper.Call("readGame", key))
+		if err != nil {
+			return nil, &fs.PathError{Op: "open", Path: name, Err: err}
+		}
+		return bytesFromJS(v), nil
+	}
 	if !served[name] {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 	}
@@ -146,7 +162,8 @@ func exists(name string) bool {
 	mu.Lock()
 	_, ok := written[name]
 	mu.Unlock()
-	return ok || served[name]
+	_, isPicked := picked[strings.ToLower(name)]
+	return ok || served[name] || isPicked
 }
 
 func readDir(dir string) ([]string, error) {
@@ -168,6 +185,9 @@ func readDir(dir string) ([]string, error) {
 	}
 	mu.Unlock()
 	for p := range served {
+		add(p)
+	}
+	for _, p := range picked {
 		add(p)
 	}
 	if len(names) == 0 {

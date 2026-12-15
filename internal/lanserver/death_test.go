@@ -34,7 +34,7 @@ func TestDeathRules(t *testing.T) {
 		}
 		mu.Unlock()
 	}
-	// The store's rules (cmd/konung-server loadItems): never seen = a new
+	// The store's rules (cmd/konung-remake-server loadItems): never seen = a new
 	// hero (the knife); dead = naked; else the saved items.
 	ss.host.Load = func(p netplay.PlayerInfo) ([]Item, bool) {
 		mu.Lock()

@@ -101,7 +101,8 @@ func (s *Server) webListener() *chanListener {
 	return w.ln
 }
 
-// serveWeb is the web server: GET /info answers the session and a WebSocket
+// serveWeb is the web server: GET /info answers the session, GET /files the
+// network version's client files (files.go) and a WebSocket
 // request joins the session; the page of the browser game is hosted
 // elsewhere (cmd/web-build -serve), so any other request is refused.
 func (s *Server) serveWeb(w http.ResponseWriter, r *http.Request) {
@@ -109,6 +110,9 @@ func (s *Server) serveWeb(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(s.Session())
+		return
+	}
+	if s.serveFiles(w, r) {
 		return
 	}
 	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {

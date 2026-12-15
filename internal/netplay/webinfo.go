@@ -44,10 +44,18 @@ func DiscoverHTTP(ctx context.Context, targets []string) []Found {
 const browser = runtime.GOOS == "js"
 
 // defaultTargets are the browser's discovery targets without a typed
-// address: the page's host on the game port.
+// address: the host's configured server (konung-remake-web, /config.json) and the
+// page's host on the game port.
 func defaultTargets() []string {
-	if h := PageHost(); h != "" {
-		return []string{net.JoinHostPort(h, strconv.Itoa(DefaultPort))}
+	var out []string
+	if s := ConfiguredServer(); s != "" {
+		if _, _, err := net.SplitHostPort(s); err != nil {
+			s = net.JoinHostPort(s, strconv.Itoa(DefaultPort))
+		}
+		out = append(out, s)
 	}
-	return nil
+	if h := PageHost(); h != "" {
+		out = append(out, net.JoinHostPort(h, strconv.Itoa(DefaultPort)))
+	}
+	return out
 }

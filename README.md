@@ -36,15 +36,25 @@ Ready-to-run downloads for every system are on the project's [Releases page](htt
 2. Put it into the **original game's folder** (the one with `konung.exe`, `GRAPH.RES`, `KONUNG.1`, …). On macOS and Linux unpack the `.tar.gz` first. It is called `konung-remake` so it does not replace the original's `konung.exe`.
 3. **Play alone:** double-click `konung-remake` (`konung-remake.exe` on Windows). It uses the original's own saves and settings files in that folder (if the folder cannot be written, e.g. Program Files, they go to `konung-remake` in your user's settings folder).
 4. Optional: [convert the films](#films).
-5. **Play together on your network:** one computer hosts the **server**, a separate single-file download:
+5. **Play in a browser:** one computer runs `konung-remake-web` (a single file, like the server), the others open `http://<its address>:8080` and pick the original game's folder once (the files stay in the browser; films are skipped). See [Play in the browser](#play-in-the-browser).
+
+   | Your computer | Web host |
+   |---|---|
+   | Windows | `konung-remake-web-…-windows.exe` |
+   | Mac with Apple silicon | `konung-remake-web-…-macos-apple-silicon.tar.gz` |
+   | Mac with an Intel processor | `konung-remake-web-…-macos-intel.tar.gz` |
+   | Linux PC | `konung-remake-web-…-linux.tar.gz` |
+   | Linux on ARM | `konung-remake-web-…-linux-arm64.tar.gz` |
+
+6. **Play together on your network:** one computer hosts the **server**, a separate single-file download:
 
    | Your computer | Server |
    |---|---|
-   | Windows | `konung-server-…-windows.exe` |
-   | Mac with Apple silicon | `konung-server-…-macos-apple-silicon.tar.gz` |
-   | Mac with an Intel processor | `konung-server-…-macos-intel.tar.gz` |
-   | Linux PC | `konung-server-…-linux.tar.gz` |
-   | Linux on ARM | `konung-server-…-linux-arm64.tar.gz` |
+   | Windows | `konung-remake-server-…-windows.exe` |
+   | Mac with Apple silicon | `konung-remake-server-…-macos-apple-silicon.tar.gz` |
+   | Mac with an Intel processor | `konung-remake-server-…-macos-intel.tar.gz` |
+   | Linux PC | `konung-remake-server-…-linux.tar.gz` |
+   | Linux on ARM | `konung-remake-server-…-linux-arm64.tar.gz` |
 
    Put it into the **original game's folder** (the one with `GAME.RES`) and run it: a window shows what it does and the addresses players join at; keep it open while you play. Then everyone joins from the game's menu «Сетевая игра». See [Host a network game](#host-a-network-game).
 
@@ -132,7 +142,16 @@ The game opens fullscreen at 800×600. It looks for the game files in its own fo
 
 **Playing on another computer:** copy the program (`konung-remake.exe`, `konung-remake-apple-silicon`, `konung-remake-intel` or `konung-remake`) into the original game's folder there, next to `konung.exe`, and start it.
 
-**Playing in the browser:** the browser version is built and served with Go (`go run ./cmd/web-build -serve :8080`, see [For developers](#for-developers); it needs Go, not a container), then open `http://localhost:8080/`. The network server does not host this page: whoever wants browser players serves it.
+**Playing in the browser:** see [Play in the browser](#play-in-the-browser).
+
+## Play in the browser
+
+1. On one computer run `konung-remake-web` (the single file from the downloads; `./konung-remake-web` on macOS and Linux). It prints the addresses to open, for example `http://192.168.1.20:8080`. It needs no game files.
+2. On any computer open that address in a browser. The first time the page asks you to **choose the original game's folder** (the one with `konung.exe` and `GRAPH.RES`). The files are copied into the browser and stay there; nothing is uploaded. «Change folder» (bottom right) forgets them.
+3. Click to start. Your saves and settings live in the browser; if the folder you chose has the original's saves and the browser has none yet, they are imported.
+4. For the network game, `konung-remake-web -server 192.168.1.20:7777` (or `server = 192.168.1.20:7777` in `konung-remake-web.conf` next to it) tells the page which server to use; otherwise type the server's address in «Сетевая игра».
+
+Limits: films are skipped in the browser; the page is plain `http://`, which can reach servers without encryption (a public `https://` page would need a server with TLS, not done yet). Developers can still serve the page with the game files copied in: `go run ./cmd/web-build -serve :8080`.
 
 ## Host a network game
 
@@ -140,9 +159,9 @@ One computer runs the **server**: the shared world everyone plays in. It is a si
 
 ### Start the server
 
-1. Download the server for your system from the [Releases page](https://github.com/albanul/konung-go/releases) (`konung-server-…-windows.exe`, or `….tar.gz` for macOS and Linux: unpack it).
+1. Download the server for your system from the [Releases page](https://github.com/albanul/konung-go/releases) (`konung-remake-server-…-windows.exe`, or `….tar.gz` for macOS and Linux: unpack it).
 2. Put it into the original game's folder, next to `GAME.RES`, `MAPS.RES` and `konung.exe`. The world needs these files there: `GAME.RES`, `MAPS.RES`, `GRAPH.RES`, `OBJECTS.RES`, `konung.exe`, `GAME.0`–`GAME.2` (and `questr.RES` for dialogues and trade); `scripts/check-files.sh` names what is missing. Without them players can log in but not enter, and the server's window says why.
-3. Run it: double-click it (Windows), or `./konung-server` in a terminal (macOS, Linux). macOS, the first time: right-click → **Open** → **Open**.
+3. Run it: double-click it (Windows), or `./konung-remake-server` in a terminal (macOS, Linux). macOS, the first time: right-click → **Open** → **Open**.
 
 It prints something like:
 
@@ -153,8 +172,8 @@ world: 20 maps running on the server clock
 ```
 
 * Keep the window open while you play; closing it (or Ctrl+C) stops the server.
-* On the first run it writes `konung-server.conf` (the settings) next to itself and makes the folder `server-data` there.
-* If the game's folder cannot be written (for example under `C:\Program Files`), the settings and accounts go to `konung-server` in your user's config folder; the server says so.
+* On the first run it writes `konung-remake-server.conf` (the settings) next to itself and makes the folder `server-data` there.
+* If the game's folder cannot be written (for example under `C:\Program Files`), the settings and accounts go to `konung-remake-server` in your user's config folder; the server says so.
 * The server finds the game's files in its own folder; elsewhere it looks in `assets/Konung` near it. `-game FOLDER` names another.
 
 ### Let the others in: the firewall
@@ -169,7 +188,7 @@ Playing over the internet (not just your network) needs port 7777 forwarded on y
 
 ### Server settings
 
-Open `konung-server.conf` next to the server in any text editor. Every setting is explained and commented out (the default applies); remove the `#` of a setting to change it: the server's name, the number of players, the session length, the world speed, whether teammates can hurt each other, how many amulets win a session. Save, stop the server and start it again.
+Open `konung-remake-server.conf` next to the server in any text editor. Every setting is explained and commented out (the default applies); remove the `#` of a setting to change it: the server's name, the number of players, the session length, the world speed, whether teammates can hurt each other, how many amulets win a session. Save, stop the server and start it again.
 
 ### Starting from scratch
 
@@ -231,7 +250,8 @@ The goal of the network game: three parts of the dragon's amulet lie in the worl
 |---|---|
 | A script says «Need podman or docker» | install one of them ([Step 2](#step-2-the-tools)); on macOS/Windows start Podman Desktop / Docker Desktop first |
 | The game does not start, or `check-files.sh` reports MISSING | put the program into the original game's folder, or (when building from source) copy the whole game folder into `assets/Konung` ([Step 1](#step-1-the-game-files)) |
-| No «Сетевая игра» in the menu | the network version's files are missing: `scripts/check-files.sh` names them |
+| «Сетевая игра» finds no server or says the files are missing | the game takes the network version's files from the server you join, so the **server's** folder must hold them (`scripts/check-files.sh` names them); type the server's address if it is not found by itself |
+| The browser asks for the game folder again | the browser dropped its stored files (private window, cleared site data): choose the folder again |
 | The browser does not show the server in the list | type the server's address (`host:7777`) in the address field; the page's own host is the only one it asks by itself. Open `http://<server address>:7777/info` to check: it should show a short text with the server's name. If it does not load, the server is not reachable (firewall, wrong address) |
 | The desktop game does not find a server on another computer | type the server's address in the address field and press Enter; the automatic search may not pass every network |
 | The server says «world not running» | game files are missing in its folder (see [Start the server](#start-the-server)); the line names the file |
@@ -254,12 +274,12 @@ The server's window (its log) usually tells what went wrong.
 
 ```bash
 go run ./cmd/konung                              # desktop game (run from the repository root)
-go run ./cmd/konung-server -data /tmp/konung-data   # server (from the repository root it finds assets/Konung)
+go run ./cmd/konung-remake-server -data /tmp/konung-data   # server (from the repository root it finds assets/Konung)
 go run ./cmd/web-build -serve :8080              # browser build into output/web, served on :8080
 go run ./cmd/video-convert assets/Konung/Video   # convert the films (needs ffmpeg with WMV3, libsvtav1, libvorbis)
 ```
 
-Server files: it reads the world files from its data folder, else from the game folder (`-game`; by default the program's own folder when it has `GAME.RES`, else the working folder, else `assets/Konung` near it). The template of the settings file it writes is `cmd/konung-server/konung-server.conf.example`. It does not host the browser page: build and serve that with `web-build` (without Go on the host: `go build -o konung-web ./cmd/web-build`, then `./konung-web -build=false -serve :8080`); details in [docs/konung_web.md](docs/konung_web.md).
+Server files: it reads the world files from its data folder, else from the game folder (`-game`; by default the program's own folder when it has `GAME.RES`, else the working folder, else `assets/Konung` near it). The template of the settings file it writes is `cmd/konung-remake-server/konung-remake-server.conf.example`. It does not host the browser page: build and serve that with `web-build` (without Go on the host: `go build -o konung-remake-web ./cmd/web-build`, then `./konung-remake-web -build=false -serve :8080`); details in [docs/konung_web.md](docs/konung_web.md).
 
 ### The scripts
 

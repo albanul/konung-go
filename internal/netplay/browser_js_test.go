@@ -13,7 +13,7 @@ import (
 // = its "host:port"; skipped without it): run under Node, which has the
 // browser's WebSocket and fetch:
 //
-//	go run ./cmd/konung-server -data /tmp/konung-data &   (any data folder: the session runs without the world's files)
+//	go run ./cmd/konung-remake-server -data /tmp/konung-data &   (any data folder: the session runs without the world's files)
 //	PATH=$PATH:$(go env GOROOT)/lib/wasm KONUNG_TEST_SERVER=127.0.0.1:7777 GOOS=js GOARCH=wasm go test -run Browser ./internal/netplay
 func TestBrowserTransport(t *testing.T) {
 	addr := os.Getenv("KONUNG_TEST_SERVER")

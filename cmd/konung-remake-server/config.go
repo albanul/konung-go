@@ -15,7 +15,7 @@ import (
 // settings are the server's settings. They come, each later source
 // overriding the earlier, from the defaults, the LAN version's SERVER file
 // (name and session length), the config file (server.conf: every setting,
-// see konung-server.conf.example) and the command-line flags.
+// see konung-remake-server.conf.example) and the command-line flags.
 type settings struct {
 	Name       string // session name, shown in the game's server list
 	Port       int    // TCP game port; UDP on the same port answers LAN discovery

@@ -1,16 +1,16 @@
-// Command konung-server is the dedicated multiplayer server: it keeps the
+// Command konung-remake-server is the dedicated multiplayer server: it keeps the
 // players' accounts and progress (SQLite, internal/lanstore) like the LAN
 // version's server kept LANUSERS.DAT and SAVITEMS.DAT, and hosts the session
 // players join from the game's «Сетевая игра» screens.
 //
-//	konung-server [-data DIR] [-game DIR] [-config FILE] [-port 7777] [-max 16] [-name NAME] [-minutes 180] [-speed 0] [-team-damage=true]
+//	konung-remake-server [-data DIR] [-game DIR] [-config FILE] [-port 7777] [-max 16] [-name NAME] [-minutes 180] [-speed 0] [-team-damage=true]
 //
 // The program is meant to be put into the original game's folder (the one
 // with konung.exe and GAME.RES) and started there: it finds the game files
 // beside itself, keeps its accounts in server-data next to it, and writes
-// its settings file konung-server.conf there on the first run (paths.go).
+// its settings file konung-remake-server.conf there on the first run (paths.go).
 // Settings come from that file (or DIR/server.conf, or -config FILE; every
-// setting, see konung-server.conf.example), and the flags given override it.
+// setting, see konung-remake-server.conf.example), and the flags given override it.
 //
 // The game files are the LAN version's GAME.RES (the world: players start
 // on their hero model's village map; without it nobody can enter),
@@ -46,7 +46,7 @@ import (
 func main() {
 	dataDir := flag.String("data", "", "folder for konung.db (accounts and progress) and server.conf (default: server-data next to the program when it sits in the game folder, else the working folder)")
 	gameDir := flag.String("game", "", "the game files' folder (default: the program's own folder, the working folder, or assets/Konung in the working folder, next to the program or above; the data folder's own copies come first)")
-	configPath := flag.String("config", "", "settings file (default: DATA/server.conf, else konung-server.conf next to the program; see konung-server.conf.example)")
+	configPath := flag.String("config", "", "settings file (default: DATA/server.conf, else konung-remake-server.conf next to the program; see konung-remake-server.conf.example)")
 	d := defaultSettings()
 	port := flag.Int("port", d.Port, "TCP game port; UDP on the same port answers LAN discovery")
 	maxPlayers := flag.Int("max", d.MaxPlayers, "players at once (the original allowed 16)")
@@ -114,7 +114,7 @@ func loadSettings(dataDir, configPath string) (settings, error) {
 	if path == "" {
 		path = filepath.Join(dataDir, "server.conf")
 		if _, err := os.Stat(path); err != nil {
-			if p := filepath.Join(exeDir(), "konung-server.conf"); exeDir() != "" {
+			if p := filepath.Join(exeDir(), "konung-remake-server.conf"); exeDir() != "" {
 				if _, err := os.Stat(p); err == nil {
 					path = p
 				}
@@ -159,6 +159,16 @@ func run(dataDir string, st settings) error {
 	cfg := netplay.ServerConfig{
 		Name: sessionName, MaxPlayers: maxPlayers, Minutes: sessionMinutes,
 		Accounts: store,
+		// The network version's client files go to the players who join: a
+		// single-player install does not have them (GET /files).
+		ClientFiles: func(name string) ([]byte, bool) {
+			p := findFile(name, dataDir, gameFolder)
+			if p == "" {
+				return nil, false
+			}
+			b, err := os.ReadFile(p)
+			return b, err == nil
+		},
 		Speed:    speed,
 		TeamSafe: !teamDamage,
 		OnJoin: func(p netplay.PlayerInfo) {

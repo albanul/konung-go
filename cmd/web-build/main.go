@@ -3,6 +3,7 @@
 //
 //	go run ./cmd/web-build                   # -> output/web
 //	go run ./cmd/web-build -serve :8080      # build, then serve http://localhost:8080
+//	go run ./cmd/web-build -public           # the page only; players pick their game folder
 //	web-build -build=false -serve 8080       # serve an earlier build (no Go needed)
 //	web-build                                # without Go on PATH: the same, on :8080
 //
@@ -14,7 +15,6 @@ package main
 
 import (
 	"bytes"
-	"embed"
 	"flag"
 	"fmt"
 	"io"
@@ -30,12 +30,10 @@ import (
 	"time"
 )
 
-//go:embed web/index.html web/konungfs.js
-var webFiles embed.FS
-
 func main() {
 	out := flag.String("out", "output/web", "output directory")
 	assets := flag.String("assets", "assets/Konung", "game directory")
+	public := flag.Bool("public", false, "build the page only, with no game files: the player picks the original game's folder in the browser")
 	serve := flag.String("serve", "", "after building, serve the output on this address or port (e.g. :8080 or 8080)")
 	doBuild := flag.Bool("build", true, "build before serving; -build=false serves an earlier build without the Go toolchain (the default when Go is not on PATH)")
 	flag.Parse()
@@ -52,7 +50,7 @@ func main() {
 	}
 
 	if *doBuild {
-		if err := build(*out, *assets); err != nil {
+		if err := build(*out, *assets, *public); err != nil {
 			log.Fatal(err)
 		}
 	} else if _, err := os.Stat(filepath.Join(*out, "konung.wasm")); err != nil {
@@ -69,7 +67,7 @@ func main() {
 	log.Fatal(http.ListenAndServe(addr, noCache(webHandler(*out))))
 }
 
-func build(out, assets string) error {
+func build(out, assets string, public bool) error {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
@@ -86,8 +84,16 @@ func build(out, assets string) error {
 	if err := copyFile(filepath.Join(strings.TrimSpace(string(goroot)), "lib", "wasm", "wasm_exec.js"), filepath.Join(out, "wasm_exec.js")); err != nil {
 		return err
 	}
-	if err := writeWebFiles(out); err != nil {
+	if err := webgame.WritePage(out); err != nil {
 		return err
+	}
+	if public {
+		// No game files: an empty manifest makes the page ask for the folder.
+		if err := os.RemoveAll(filepath.Join(out, "assets")); err != nil {
+			return err
+		}
+		log.Printf("built %s: the page only (the player picks the game folder)", out)
+		return os.WriteFile(filepath.Join(out, webgame.ManifestFile), nil, 0o644)
 	}
 	_, lookErr := exec.LookPath("ffmpeg")
 	haveFFmpeg := lookErr == nil
@@ -161,23 +167,16 @@ func webHandler(out string) http.Handler {
 			name = "index.html"
 		}
 		if name == "index.html" || name == "konungfs.js" {
-			data, _ := webFiles.ReadFile("web/" + name)
+			data, _ := webgame.Page(name)
 			http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
+			return
+		}
+		if name == "gamefiles.json" {
+			http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(webgame.GameFilesJSON()))
 			return
 		}
 		files.ServeHTTP(w, r)
 	})
-}
-
-// writeWebFiles writes the embedded page files into out.
-func writeWebFiles(out string) error {
-	for _, name := range []string{"index.html", "konungfs.js"} {
-		data, _ := webFiles.ReadFile("web/" + name)
-		if err := os.WriteFile(filepath.Join(out, name), data, 0o644); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func isFilmPart(rel string) bool {

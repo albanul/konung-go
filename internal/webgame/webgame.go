@@ -5,7 +5,11 @@
 // assets/Konung/<name> next to itself (internal/gamefs, js.go).
 package webgame
 
-import "regexp"
+import (
+	"encoding/json"
+	"regexp"
+	"strings"
+)
 
 // GameFile matches the files the port reads from the game directory
 // (case-insensitive, relative slash paths); everything else (DLLs, other
@@ -24,3 +28,22 @@ var GameFile = regexp.MustCompile(`(?i)^(` +
 
 // ManifestFile is the page's list of game files (internal/gamefs).
 const ManifestFile = "manifest.txt"
+
+// RequiredFiles are the game files the browser needs the player's folder to
+// have (the picker names the missing ones): what internal/game loads at
+// start-up.
+var RequiredFiles = []string{
+	"konung.exe", "GRAPH.RES", "OBJECTS.RES", "MENU800R.RES", "Intr800r.res",
+	"NEWH800R.RES", "SAVE800R.RES", "KONUNG.1", "GAME.0",
+}
+
+// GameFilesJSON is the page's gamefiles.json: the file-name pattern the
+// picker keeps (GameFile as a JavaScript regular expression, case-insensitive)
+// and the required files.
+func GameFilesJSON() []byte {
+	b, _ := json.Marshal(struct {
+		Pattern  string   `json:"pattern"`
+		Required []string `json:"required"`
+	}{strings.TrimPrefix(GameFile.String(), "(?i)"), RequiredFiles})
+	return b
+}

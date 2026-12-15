@@ -122,7 +122,7 @@ type lanUI struct {
 	// start is set when the server answers «Ok» (MsgEntered): the menu
 	// takes it and builds the LAN world (takeStart).
 	start *netplay.EnterPayload
-	// gameDir holds MAPS.RES.
+	// gameDir holds the network version's files (CLANS.CFG …).
 	gameDir string
 	// worldMsgs are the server's world messages (views, players' heroes,
 	// sounds, map changes, the own hero's values) for the LAN viewer,
@@ -153,8 +153,11 @@ type lanUI struct {
 	pendingRow int
 }
 
-func newLANUI(gameDir string, assets *sceneAssets, mePath, playPath, newPath string) (*lanUI, error) {
-	exeData, err := gamefs.ReadFileFold(gameDir, "LAN_KONG.EXE")
+// newLANUI builds the LAN screens. lanDir holds the network version's files
+// (the game folder, or the cache of those fetched from a server, lanfetch.go);
+// LAN.CFG and HISCORES.DAT are the player's own and stay in gameDir.
+func newLANUI(gameDir, lanDir string, assets *sceneAssets, mePath, playPath, newPath string) (*lanUI, error) {
+	exeData, err := gamefs.ReadFileFold(lanDir, "LAN_KONG.EXE")
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +208,7 @@ func newLANUI(gameDir string, assets *sceneAssets, mePath, playPath, newPath str
 	u.addr = gamestate.TextField{Max: gamestate.FieldAddress}
 	u.clan = gamestate.TextField{Text: u.cfg.Clan, Max: gamestate.FieldClan}
 	u.savePass = u.cfg.SavePassword
-	u.gameDir = gameDir
+	u.gameDir = lanDir
 	if newPath != "" {
 		if err := u.loadNewHero(newPath, assets); err != nil {
 			log.Printf("«Новый герой» unavailable: %v", err)
@@ -459,7 +462,7 @@ func (u *lanUI) disconnect() {
 // rows is the server list: the sessions found, by name as the original
 // lists them; sessions sharing a name also show the host's address so they
 // can be told apart. The original's row 0 «Новый сервер» (host from the
-// game) is left out: sessions run on the dedicated server (cmd/konung-server).
+// game) is left out: sessions run on the dedicated server (cmd/konung-remake-server).
 func (u *lanUI) rows() [][]byte {
 	var rows [][]byte
 	count := map[string]int{}

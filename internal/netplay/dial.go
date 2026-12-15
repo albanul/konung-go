@@ -62,3 +62,23 @@ func getInfo(ctx context.Context, u string) ([]byte, error) {
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 }
+
+// getBytes fetches u (GET, status 200), at most limit bytes.
+func getBytes(ctx context.Context, u string, limit int64) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%s: %s", u, resp.Status)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, limit))
+}
+
+// ConfiguredServer is "" natively (dial_js.go: the web host's default server).
+func ConfiguredServer() string { return "" }

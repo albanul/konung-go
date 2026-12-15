@@ -2,15 +2,22 @@
 // fetched relative to the page; files the game writes (KONUNG.CFG, saves)
 // are stored in IndexedDB.
 globalThis.konungFS = (() => {
-  const DB = "konung", STORE = "files";
+  // Two stores: "files" holds what the game writes (settings, saves, the
+  // network files fetched from a server), "game" holds the original game's
+  // files the player picked (Blobs, key = assets/Konung/<name>).
+  const DB = "konung", FILES = "files", GAME = "game", PREFIX = "assets/Konung/";
   const status = () => document.getElementById("status");
   let dbPromise;
   const db = () => dbPromise ??= new Promise((resolve, reject) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    const r = indexedDB.open(DB, 2);
+    r.onupgradeneeded = () => {
+      for (const n of [FILES, GAME]) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n);
+    };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
   });
+  const req = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+  const done = tx => new Promise((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); });
   let pending = 0;
   return {
     async fetch(name) {
@@ -32,7 +39,7 @@ globalThis.konungFS = (() => {
       try { d = await db(); } catch (e) { console.warn("IndexedDB unavailable; saves will not persist:", e); return []; }
       return new Promise((resolve, reject) => {
         const out = [];
-        const c = d.transaction(STORE, "readonly").objectStore(STORE).openCursor();
+        const c = d.transaction(FILES, "readonly").objectStore(FILES).openCursor();
         c.onsuccess = () => {
           const cur = c.result;
           if (cur) { out.push([cur.key, cur.value]); cur.continue(); } else resolve(out);
@@ -43,12 +50,54 @@ globalThis.konungFS = (() => {
     async put(name, data) {
       let d;
       try { d = await db(); } catch (e) { return; }
-      return new Promise((resolve, reject) => {
-        const tx = d.transaction(STORE, "readwrite");
-        tx.objectStore(STORE).put(data, name);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
+      const tx = d.transaction(FILES, "readwrite");
+      tx.objectStore(FILES).put(data, name);
+      return done(tx);
+    },
+    // gameNames lists the picked game files' stored names.
+    async gameNames() {
+      try { return await req((await db()).transaction(GAME, "readonly").objectStore(GAME).getAllKeys()); } catch (e) { return []; }
+    },
+    // readGame returns a picked game file's bytes.
+    async readGame(name) {
+      const blob = await req((await db()).transaction(GAME, "readonly").objectStore(GAME).get(name));
+      if (!blob) throw new Error(name + ": not stored");
+      return new Uint8Array(await blob.arrayBuffer());
+    },
+    // pickGame stores the allowed files of a picked folder (a FileList from
+    // <input webkitdirectory>) and imports its saves when the browser has
+    // none. info is gamefiles.json: {pattern, required}. It returns the
+    // required files that are missing.
+    async pickGame(files, info, progress) {
+      const allow = new RegExp(info.pattern, "i");
+      const list = [...files].filter(f => {
+        const parts = (f.webkitRelativePath || f.name).split("/");
+        return parts.length <= 2 && allow.test(parts[parts.length - 1]);
       });
+      const d = await db();
+      await done((() => { const tx = d.transaction(GAME, "readwrite"); tx.objectStore(GAME).clear(); return tx; })());
+      let n = 0;
+      const have = new Set();
+      for (const f of list) {
+        const tx = d.transaction(GAME, "readwrite");
+        tx.objectStore(GAME).put(f, PREFIX + f.name);
+        await done(tx);
+        have.add(f.name.toLowerCase());
+        if (progress) progress(++n, list.length, f.name);
+      }
+      // The original's saves and settings, only when there are none yet.
+      const saves = list.filter(f => /^konung\.(cfg|sav|sa\d)$/i.test(f.name));
+      const existing = await this.load();
+      if (!existing.some(([k]) => /^assets\/konung\/konung\.(cfg|sav|sa\d)$/i.test(k))) {
+        for (const f of saves) await this.put(PREFIX + f.name.toUpperCase(), new Uint8Array(await f.arrayBuffer()));
+      }
+      return info.required.filter(r => !have.has(r.toLowerCase()));
+    },
+    async clearGame() {
+      const d = await db();
+      const tx = d.transaction(GAME, "readwrite");
+      tx.objectStore(GAME).clear();
+      await done(tx);
     },
   };
 })();

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Князь: Легенды лесной страны</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #status { position: fixed; left: 0; right: 0; top: 45%; color: #c8b47a;
+            font: 16px sans-serif; text-align: center; pointer-events: none; }
+  #pick { position: fixed; left: 0; right: 0; top: 30%; color: #c8b47a; font: 16px/1.5 sans-serif;
+          text-align: center; display: none; padding: 0 1em; }
+  #pick button, #pick label { background: #3a2f18; color: #e8d9a8; border: 1px solid #c8b47a;
+          padding: .5em 1.2em; cursor: pointer; font: inherit; display: inline-block; margin-top: 1em; }
+  #pick small { display: block; opacity: .7; margin-top: 1.5em; }
+  #pick .err { color: #e08070; }
+  #change { position: fixed; right: 8px; bottom: 6px; font: 12px sans-serif; color: #6b5d38;
+            cursor: pointer; z-index: 20; display: none; }
+</style>
+</head>
+<body>
+<div id="status">Loading…</div>
+<div id="pick">
+  <p>Для игры нужна папка с оригинальной игрой<br>(в ней konung.exe, GRAPH.RES, KONUNG.1 …).<br>
+  The game needs the original game's folder (with konung.exe, GRAPH.RES, KONUNG.1 …).</p>
+  <label>Выбрать папку / Choose folder
+    <input id="folder" type="file" webkitdirectory multiple hidden>
+  </label>
+  <p id="pickmsg"></p>
+  <small>Файлы остаются в вашем браузере и никуда не отправляются.<br>The files stay in your browser and are not uploaded.</small>
+</div>
+<div id="change">Сменить папку / Change folder</div>
+<script src="konungfs.js"></script>
+<script src="wasm_exec.js"></script>
+<script>
+(async () => {
+  const status = document.getElementById("status");
+  const pick = document.getElementById("pick"), pickmsg = document.getElementById("pickmsg");
+  try {
+    // The host's settings: the network game's default server (konung-remake-web).
+    try { globalThis.konungConfig = await (await fetch("config.json")).json(); } catch (e) { globalThis.konungConfig = {}; }
+    // The game files come from the picked folder, unless the host serves
+    // them itself (web-build with -assets lists them in manifest.txt).
+    const served = (await (await fetch("manifest.txt")).text()).trim() !== "";
+    if (!served) {
+      const info = await (await fetch("gamefiles.json")).json();
+      const have = async () => {
+        const names = (await konungFS.gameNames()).map(n => n.split("/").pop().toLowerCase());
+        return info.required.filter(r => !names.includes(r.toLowerCase()));
+      };
+      let missing = await have();
+      if (missing.length) {
+        status.textContent = "";
+        pick.style.display = "block";
+        const input = document.getElementById("folder");
+        while (missing.length) {
+          await new Promise(resolve => input.addEventListener("change", resolve, { once: true }));
+          pickmsg.className = "";
+          pickmsg.textContent = "…";
+          try {
+            missing = await konungFS.pickGame(input.files, info, (n, total, name) => {
+              pickmsg.textContent = n + " / " + total + "  " + name;
+            });
+          } catch (e) {
+            missing = ["?"];
+            pickmsg.className = "err";
+            pickmsg.textContent = "Error: " + e;
+            input.value = "";
+            continue;
+          }
+          if (missing.length) {
+            pickmsg.className = "err";
+            pickmsg.textContent = "Нет файлов / Missing: " + missing.join(", ");
+            input.value = "";
+          }
+        }
+        pick.style.display = "none";
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+      }
+      const change = document.getElementById("change");
+      change.style.display = "block";
+      change.onclick = async () => {
+        if (confirm("Забыть выбранную папку? / Forget the chosen folder?")) {
+          await konungFS.clearGame();
+          location.reload();
+        }
+      };
+    }
+    const go = new Go();
+    const loading = WebAssembly.instantiateStreaming(fetch("konung.wasm"), go.importObject);
+    // Browsers block sound until the page gets a click or key press, and the
+    // start-up film plays before any: wait for one first (the download
+    // continues meanwhile).
+    status.textContent = "Нажмите, чтобы начать / Click to start";
+    await new Promise(resolve => {
+      const start = () => { removeEventListener("pointerdown", start); removeEventListener("keydown", start); resolve(); };
+      addEventListener("pointerdown", start);
+      addEventListener("keydown", start);
+    });
+    document.getElementById("change").style.display = "none";
+    status.textContent = "Loading…";
+    const { instance } = await loading;
+    await go.run(instance);
+    status.textContent = "The game has ended. Reload the page to play again.";
+  } catch (e) {
+    status.textContent = "Error: " + e;
+    throw e;
+  }
+})();
+</script>
+</body>
+</html>

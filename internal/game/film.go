@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"log"
+	"runtime"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -44,6 +45,9 @@ type filmPlayer struct {
 func openFilm(gameDir, name string) *filmPlayer {
 	if w := openWebFilm(gameDir, name); w != nil {
 		return &filmPlayer{web: w}
+	}
+	if runtime.GOOS == "js" {
+		return nil // the Go AV1 decoder is far too slow in WebAssembly: the film is skipped
 	}
 	videoPath, audioPath := resfmt.FilmPaths(gameDir, name)
 	data, err := gamefs.ReadFile(videoPath)

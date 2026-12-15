@@ -48,7 +48,7 @@ group optional "glows and night lights" LIGHTS.RES LIGHTS.1
 group optional "sound and music" SOUNDS.RES MUSICS.RES
 group optional "fire" FLAMES.RES
 group optional "the network game «Сетевая игра» (hidden without these)" LAN_KONG.EXE ME800R.RES PLAY800R.RES NEW800R.RES CLANS.CFG
-group optional "a network game server (konung-server)" GAME.RES MAPS.RES INTO640R.RES
+group optional "a network game server (konung-remake-server)" GAME.RES MAPS.RES INTO640R.RES
 films=$(find "$dir/Video" -maxdepth 1 -iname '*.flm' 2>/dev/null | wc -l | tr -d ' ')
 converted=$(find "$dir/Video" -maxdepth 1 -iname '*.ivf' 2>/dev/null | wc -l | tr -d ' ')
 if [[ $films -eq 0 ]]; then

@@ -82,6 +82,11 @@ func writeFile(name string, data []byte) error {
 		return osWrite(p, data, 0o644)
 	}
 	err := osWrite(fold(name), data, 0o644)
+	if errors.Is(err, fs.ErrNotExist) { // a new folder (the LAN files' cache)
+		if os.MkdirAll(filepath.Dir(name), 0o755) == nil {
+			err = osWrite(name, data, 0o644)
+		}
+	}
 	if err == nil || !errors.Is(err, fs.ErrPermission) {
 		return err
 	}

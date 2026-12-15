@@ -6,8 +6,10 @@ output/
 konung
 !cmd/konung/
 main
-konung-web
+/konung-remake-web
+/cmd/konung-remake-web/site/*
+!/cmd/konung-remake-web/site/.keep
 dist/
 
-# the host's own server settings (written by konung-server next to itself)
-/konung-server.conf
+# the host's own server settings (written by konung-remake-server next to itself)
+/konung-remake-server.conf

@@ -11,7 +11,7 @@ import (
 
 // webFilm is a film played by the browser: the pure-Go AV1 decoder is far
 // too slow in WebAssembly, so the page shows a <video> element over the
-// game's FilmRect (konungFilm in cmd/web-build/web/konungfs.js) while the
+// game's FilmRect (konungFilm in internal/webgame/page/konungfs.js) while the
 // frozen screen is drawn around it.
 type webFilm struct{ v js.Value }
 

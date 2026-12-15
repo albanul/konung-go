@@ -1,6 +1,6 @@
-# Konung dedicated server settings (cmd/konung-server).
+# Konung dedicated server settings (cmd/konung-remake-server).
 #
-# The server writes this file as konung-server.conf next to itself the first
+# The server writes this file as konung-remake-server.conf next to itself the first
 # time it runs, with every setting commented out (the defaults apply). Remove
 # the "#" in front of a setting to change it, save, and start the server
 # again. Running the server with -data DIR, the file is DIR/server.conf; or

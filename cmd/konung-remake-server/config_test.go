@@ -10,7 +10,7 @@ import (
 
 // The example config is valid and sets every setting.
 func TestExampleConfig(t *testing.T) {
-	data, err := os.ReadFile("konung-server.conf.example")
+	data, err := os.ReadFile("konung-remake-server.conf.example")
 	if err != nil {
 		t.Fatal(err)
 	}

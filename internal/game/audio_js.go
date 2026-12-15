@@ -5,7 +5,7 @@ package game
 import "syscall/js"
 
 // webMusic is a MUSICS.RES track played by the browser (konungMusic in
-// cmd/web-build/web/konungfs.js). Decoding and resampling the Ogg in Go
+// internal/webgame/page/konungfs.js). Decoding and resampling the Ogg in Go
 // runs on the game's only WebAssembly thread all the time, as the music
 // keeps playing even when switched off (setMusic changes the volume).
 type webMusic struct{ v js.Value }

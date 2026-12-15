@@ -19,7 +19,7 @@ func TestLANNewHero(t *testing.T) {
 	if err != nil {
 		t.Skip("assets missing:", err)
 	}
-	u, err := newLANUI(dir, a, dir+"ME800R.RES", dir+"PLAY800R.RES", dir+"NEW800R.RES")
+	u, err := newLANUI(dir, dir, a, dir+"ME800R.RES", dir+"PLAY800R.RES", dir+"NEW800R.RES")
 	if err != nil {
 		t.Skip("LAN files missing:", err)
 	}
